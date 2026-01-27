@@ -100,6 +100,7 @@ namespace HireMe.Services
                     Id = j.Id,
                     JobTitle = j.JobTitle,
                     Governorate = j.Governorate!.NameArabic,
+                    Salary = j.Salary,
                     WorkingDaysPerWeek = j.WorkingDaysPerWeek,
                     WorkingHoursPerDay = j.WorkingHoursPerDay,
                     NumberOfQuestions = j.Questions!.Count,
@@ -132,36 +133,13 @@ namespace HireMe.Services
                 })
                 .ToListAsync(cancellationToken);
 
-            // Get active connections where InteractionEndDate is in the future
-            var now = DateTime.UtcNow;
-            var activeConnections = await _context.JobConnections
-                .AsNoTracking()
-                .Include(jc => jc.Job)
-                .Include(jc => jc.Worker)
-                .Where(jc => jc.EmployerId == employerId && jc.InteractionEndDate > now)
-                .OrderByDescending(jc => jc.CreatedAt)
-                .Select(jc => new ActiveConnectionCardResponse
-                {
-                    Id = jc.Id,
-                    JobTitle = jc.Job!.JobTitle,
-                    Worker = new Contracts.Application.Responses.WorkerInfoResponse
-                    {
-                        WorkerId = jc.WorkerId,
-                        FullName = jc.Worker!.FirstName + " " + jc.Worker.LastName,
-                        ImageProfile = jc.Worker.ImageProfile
-                    },
-                    EndsAt = jc.InteractionEndDate
-                })
-                .ToListAsync(cancellationToken);
-
             var response = new EmployerDashboardResponse
             {
-                PublishedJobs = publishedJobs,
-                ActiveConnections = activeConnections
+                PublishedJobs = publishedJobs
             };
 
-            _logger.LogInformation("Retrieved {JobCount} published jobs and {ConnectionCount} active connections for employer {EmployerId}", 
-                publishedJobs.Count, activeConnections.Count, employerId);
+            _logger.LogInformation("Retrieved {JobCount} published jobs for employer {EmployerId}", 
+                publishedJobs.Count, employerId);
 
             return Result.Success(response);
         }

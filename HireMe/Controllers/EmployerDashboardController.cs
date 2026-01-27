@@ -25,24 +25,16 @@ namespace HireMe.Controllers
         /// Get employer dashboard (PRIMARY ENTRY POINT FOR MOBILE APP)
         /// </summary>
         /// <remarks>
-        /// Returns the main dashboard view for employer after login with two sections:
+        /// Returns the main dashboard view for employer after login with published jobs:
         /// 
-        /// 1. Published Jobs - Shows all active job postings with:
+        /// Published Jobs - Shows all active job postings with:
         ///    - Job ID and title
         ///    - Pending applications count (applications with status = Applied, awaiting review)
         ///    - Unanswered questions count (questions without answers)
         ///    - Each card is clickable to view detailed analytics via GET /analytics/{jobId}
         ///    - Contains action buttons to view applications or questions for that job
         /// 
-        /// 2. Active Connections - Shows ongoing worker engagements where InteractionEndDate > current time:
-        ///    - Includes connections regardless of status (Active, Cancelled, etc.)
-        ///    - Cancelled connections still allow feedback and reports until InteractionEndDate
-        ///    - Worker information (name, profile image)
-        ///    - Contract end date (InteractionEndDate)
-        ///    - Each card is clickable to access interaction features (chat, feedback, reports)
-        /// 
         /// This endpoint is designed as the home page entry point after login.
-        /// Use this instead of GET /analytics which only shows the latest single job.
         /// 
         /// Sample response:
         /// 
@@ -59,18 +51,6 @@ namespace HireMe.Controllers
         ///                 "jobTitle": "Marketing Manager",
         ///                 "pendingApplications": 5,
         ///                 "unansweredQuestions": 0
-        ///             }
-        ///         ],
-        ///         "activeConnections": [
-        ///             {
-        ///                 "id": 5,
-        ///                 "jobTitle": "Marketing Manager",
-        ///                 "worker": {
-        ///                     "workerId": "abc123",
-        ///                     "fullName": "Ahmed Mohamed",
-        ///                     "imageProfile": "profile.jpg"
-        ///                 },
-        ///                 "endsAt": "2026-02-15T10:00:00Z"
         ///             }
         ///         ]
         ///     }

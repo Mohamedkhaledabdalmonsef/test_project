@@ -5,6 +5,7 @@ namespace HireMe.Contracts.EmployerDashboard.Responses
         public int Id { get; set; }
         public string JobTitle { get; set; } = string.Empty;
         public string Governorate { get; set; } = string.Empty;
+        public decimal Salary { get; set; }
         public int WorkingDaysPerWeek { get; set; }
         public int WorkingHoursPerDay { get; set; }
         public int NumberOfQuestions { get; set; }
