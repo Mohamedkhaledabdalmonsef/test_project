@@ -7,6 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HireMe.Services;
 
+public interface IWorkerDashboardService
+{
+    Task<Result<WorkerDashboardResponse>> GetWorkerDashboardAsync(string workerId, CancellationToken cancellationToken = default);
+}
+
 public class WorkerDashboardService : IWorkerDashboardService
 {
     private readonly AppDbContext _context;

@@ -1,3 +1,4 @@
+using HireMe.Contracts.JobConnection.Responses;
 using HireMe.CustomResult;
 using HireMe.Enums;
 using HireMe.Persistence;
@@ -9,6 +10,7 @@ namespace HireMe.Services
     public interface IJobConnectionService
     {
         Task<Result> CancelJobConnectionAsync(string userId, int jobConnectionId, IEnumerable<string> userRoles, CancellationToken cancellationToken = default);
+        Task<Result<List<Contracts.JobConnection.Responses.StillWorkingConnectionResponse>>> GetStillWorkingConnectionsAsync(string userId, IEnumerable<string> userRoles, CancellationToken cancellationToken = default);
     }
 
     public class JobConnectionService : IJobConnectionService
@@ -101,6 +103,60 @@ namespace HireMe.Services
             }
             
             return UserType.UnDefined;
+        }
+
+        public async Task<Result<List<StillWorkingConnectionResponse>>> GetStillWorkingConnectionsAsync(string userId, IEnumerable<string> userRoles, CancellationToken cancellationToken = default)
+        {
+            var userType = GetUserTypeFromRoles(userRoles);
+
+            if (userType == UserType.UnDefined)
+            {
+                _logger.LogWarning("User {UserId} has undefined user type", userId);
+                return Result.Failure<List<StillWorkingConnectionResponse>>(CustomErrors.JobConnectionErrors.UnauthorizedCancellation);
+            }
+
+            _logger.LogInformation("User {UserId} retrieving still-working connections as {UserType}", userId, userType);
+
+            var now = DateTime.UtcNow;
+
+            var query = _context.JobConnections
+                .Where(jc => jc.InteractionEndDate > now);
+
+            // Scope by participant based on user type
+            query = userType switch
+            {
+                UserType.Worker => query.Where(jc => jc.WorkerId == userId),
+                UserType.Employer => query.Where(jc => jc.EmployerId == userId),
+                _ => query
+            };
+
+            var results = await query
+                .OrderByDescending(jc => jc.CreatedAt)
+                .Select(jc => new StillWorkingConnectionResponse
+                {
+                    Id = jc.Id,
+                    JobTitle = jc.Job!.JobTitle,
+                    StartedAt = jc.CreatedAt,
+                    InteractionEndDate = jc.InteractionEndDate,
+                    Status = jc.Status.ToString(),
+                    Person = new PersonInfoResponse
+                    {
+                        Id = userType == UserType.Worker ? jc.EmployerId : jc.WorkerId,
+                        FullName = userType == UserType.Worker 
+                            ? (jc.Employer!.FirstName + " " + jc.Employer!.LastName)
+                            : (jc.Worker!.FirstName + " " + jc.Worker!.LastName),
+                        ImageUrl = userType == UserType.Worker ? jc.Employer!.ImageProfile : jc.Worker!.ImageProfile
+                    },
+                    CanChat = jc.Status == JobConnectionStatus.Active && jc.InteractionEndDate > now,
+                    CanFeedback = jc.InteractionEndDate > now,
+                    CanReport = jc.InteractionEndDate > now
+                })
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+
+            _logger.LogInformation("Successfully retrieved {Count} still-working connections for user {UserId} as {UserType}", results.Count, userId, userType);
+
+            return Result.Success(results);
         }
     }
 }
