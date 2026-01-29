@@ -309,7 +309,9 @@ namespace HireMe.Services
                     {
                         WorkerId = a.WorkerId,
                         FullName = a.Worker!.FirstName + " " + a.Worker.LastName,
-                        ImageProfile = a.Worker.ImageProfile
+                        ImageProfile = a.Worker.ImageProfile,
+                        Rate = a.Worker.AverageRating,
+                        RateCount = a.Worker.TotalRatingsCount
                     }
                 })
                 .ToListAsync(cancellationToken);

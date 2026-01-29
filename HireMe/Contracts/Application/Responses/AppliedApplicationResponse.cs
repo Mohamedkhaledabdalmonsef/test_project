@@ -14,5 +14,7 @@ namespace HireMe.Contracts.Application.Responses
         public string WorkerId { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
         public string? ImageProfile { get; set; }
+        public double Rate { get; set; }
+        public int RateCount { get; set; }
     }
 }

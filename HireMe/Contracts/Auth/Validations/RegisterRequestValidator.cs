@@ -20,10 +20,10 @@ namespace HireMe.Contracts.Auth.Validations
 
             RuleFor(x => x.FirstName)
                 .NotEmpty()
-                .Length(3, 100);
+                .Length(2, 100);
             RuleFor(x => x.LastName)
                 .NotEmpty()
-                .Length(3, 100);
+                .Length(2, 100);
 
             RuleFor(x => x.UserType)
                 .NotEqual(UserType.UnDefined)

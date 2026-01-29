@@ -162,7 +162,15 @@ namespace HireMe.Services
                     WorkingHoursPerDay = j.WorkingHoursPerDay,
                     WorkingDaysPerWeek = j.WorkingDaysPerWeek,
                     CreatedAt = j.CreatedAt,
-                    IsUpdated = j.UpdatedAt != null
+                    IsUpdated = j.UpdatedAt != null,
+                    Employer = new EmployerInfoResponse
+                    {
+                        Id = j.Employer.Id,
+                        Name = j.Employer.FirstName + " " + j.Employer.LastName,
+                        ImageUrl = j.Employer.ImageProfile,
+                        Rate = j.Employer.AverageRating,
+                        RateCount = j.Employer.TotalRatingsCount
+                    }
                 })
                 .ToListAsync(cancellationToken);
 

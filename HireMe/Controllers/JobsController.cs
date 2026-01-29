@@ -174,10 +174,11 @@ namespace HireMe.Controllers
         }
 
         /// <summary>
-        /// Retrieves all job postings
+        /// Retrieves all published job postings with employer information and ratings
         /// </summary>
         /// <remarks>
-        /// This endpoint returns a list of all available job postings with summary information.
+        /// This endpoint returns a list of all available job postings with summary information
+        /// including employer details (name, image, average rating, and rating count).
         /// No authentication is required to access this endpoint.
         /// 
         /// Sample response:
@@ -194,7 +195,14 @@ namespace HireMe.Controllers
         ///             "workingHoursPerDay": 8,
         ///             "workingDaysPerWeek": 5,
         ///             "createdAt": "2026-01-18T10:30:00Z",
-        ///             "isUpdated": false
+        ///             "isUpdated": false,
+        ///             "employer": {
+        ///                 "id": "employer-uuid-123",
+        ///                 "name": "Ahmed Hassan",
+        ///                 "imageUrl": "https://example.com/profiles/ahmed.jpg",
+        ///                 "rate": 4.5,
+        ///                 "rateCount": 25
+        ///             }
         ///         }
         ///     ]
         /// </remarks>

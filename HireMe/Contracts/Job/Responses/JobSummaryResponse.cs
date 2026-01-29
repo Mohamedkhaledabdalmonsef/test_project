@@ -1,5 +1,14 @@
 namespace HireMe.Contracts.Job.Responses
 {
+    public class EmployerInfoResponse
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string? ImageUrl { get; set; }
+        public double Rate { get; set; }
+        public int RateCount { get; set; }
+    }
+
     public class JobSummaryResponse
     {
         public int Id { get; set; }
@@ -12,5 +21,6 @@ namespace HireMe.Contracts.Job.Responses
         public int WorkingDaysPerWeek { get; set; }
         public DateTime CreatedAt { get; set; }
         public bool IsUpdated { get; set; }
+        public EmployerInfoResponse Employer { get; set; } = new();
     }
 }

@@ -156,14 +156,34 @@ namespace HireMe.Controllers
         /// </summary>
         /// <param name="jobId">The ID of the job to get applications for.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>Returns 200 OK with a list of applied applications including worker information.</returns>
+        /// <returns>Returns 200 OK with a list of applied applications including worker information and ratings.</returns>
         /// <remarks>
         /// Only the employer who owns the job can view applications.
         /// Returns only applications with Applied status (pending employer response).
-        /// Each application includes worker details (full name, profile image) and application information (message, created date, update status).
+        /// Each application includes:
+        /// - Worker details: full name, profile image, average rating, and total rating count
+        /// - Application information: message, created date, update status
         /// Applications with Withdrawn, Rejected, Accepted, or other statuses are not included.
+        /// 
+        /// Sample response:
+        /// 
+        ///     [
+        ///         {
+        ///             "applicationId": 10,
+        ///             "message": "I have 5 years of experience in this field",
+        ///             "createdAt": "2026-01-25T14:30:00Z",
+        ///             "isUpdated": false,
+        ///             "worker": {
+        ///                 "workerId": "worker-uuid-123",
+        ///                 "fullName": "Ahmed Mohamed",
+        ///                 "imageProfile": "https://example.com/profiles/ahmed.jpg",
+        ///                 "rate": 4.5,
+        ///                 "rateCount": 20
+        ///             }
+        ///         }
+        ///     ]
         /// </remarks>
-        /// <response code="200">Applications retrieved successfully with worker information.</response>
+        /// <response code="200">Applications retrieved successfully with worker information and ratings.</response>
         /// <response code="400">Invalid request or business rule violation (e.g., JobNotFound, JobNotOwnedByEmployer).</response>
         /// <response code="401">User is not authenticated.</response>
         /// <response code="403">User is not authorized (not an employer).</response>
