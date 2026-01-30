@@ -1,21 +1,35 @@
+using HireMe.Contracts.JobConnection.Responses;
+
 namespace HireMe.Contracts.WorkerDashboard;
 
-public record WorkerDashboardResponse(
-    ApplicationStatistics? Applications,
-    QuestionStatistics? Questions,
-    ActiveJobConnectionResponse? ActiveConnection
-);
+public class WorkerDashboardResponse
+{
+    public required WorkerDashboardMode Mode { get; set; }
+    public StillWorkingConnectionResponse? ActiveConnection { get; set; }
+    public ApplicationStatistics? Applications { get; set; }
+    public QuestionStatistics? Questions { get; set; }
+}
 
-public record ApplicationStatistics(
-    int Total,
-    int Pending,
-    int Rejected,
-    int Closed,
-    int ChooseAnotherPerson,
-    int Withdrawn
-);
+public enum WorkerDashboardMode
+{
+    active,
+    search,
+    empty
+}
 
-public record QuestionStatistics(
-    int AnsweredQuestions,
-    int UnansweredQuestions
-);
+public class ApplicationStatistics
+{
+    public int Total { get; set; }
+    public int Pending { get; set; }
+    public int Rejected { get; set; }
+    public int Closed { get; set; }
+    public int ChooseAnotherPerson { get; set; }
+    public int Withdrawn { get; set; }
+}
+
+public class QuestionStatistics
+{
+    public int AnsweredQuestions { get; set; }
+    public int UnansweredQuestions { get; set; }
+}
+
