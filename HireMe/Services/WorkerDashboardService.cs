@@ -96,7 +96,7 @@ public class WorkerDashboardService : IWorkerDashboardService
 
             return Result.Success(new WorkerDashboardResponse
             {
-                Mode = WorkerDashboardMode.active,
+                Mode = WorkerDashboardMode.active.ToString(),
                 ActiveConnection = activeConnection,
                 Applications = null,
                 Questions = null
@@ -131,7 +131,7 @@ public class WorkerDashboardService : IWorkerDashboardService
 
         var response = new WorkerDashboardResponse
         {
-            Mode = mode,
+            Mode = mode.ToString(),
             ActiveConnection = null,
             Applications = applicationStatistics,
             Questions = questionStatistics

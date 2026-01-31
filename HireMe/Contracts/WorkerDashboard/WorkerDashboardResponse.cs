@@ -4,7 +4,7 @@ namespace HireMe.Contracts.WorkerDashboard;
 
 public class WorkerDashboardResponse
 {
-    public required WorkerDashboardMode Mode { get; set; }
+    public string Mode { get; set; }
     public StillWorkingConnectionResponse? ActiveConnection { get; set; }
     public ApplicationStatistics? Applications { get; set; }
     public QuestionStatistics? Questions { get; set; }
