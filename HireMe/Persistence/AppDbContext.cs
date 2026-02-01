@@ -27,6 +27,8 @@ namespace HireMe.Persistence
 
         public DbSet<Feedback> Feedbacks {get;set;}
 
+        public DbSet<Message> Messages {get;set;}
+
         
         
         protected override void OnModelCreating(ModelBuilder builder)
@@ -38,6 +40,7 @@ namespace HireMe.Persistence
            builder.Entity<Application>().HasQueryFilter(a => !a.IsDeleted);
            builder.Entity<JobConnection>().HasQueryFilter(jc => !jc.IsDeleted);
            builder.Entity<Feedback>().HasQueryFilter(f => !f.IsDeleted);
+           builder.Entity<Message>().HasQueryFilter(m => !m.IsDeleted);
 
             builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
             base.OnModelCreating(builder);

@@ -22,5 +22,7 @@ namespace HireMe.Models
         public string EmployerId { get; set; } = string.Empty;
         public ApplicationUser? Employer { get; set; }
 
+        public ICollection<Message> Messages { get; set; } = new List<Message>();
+
     }
 }
