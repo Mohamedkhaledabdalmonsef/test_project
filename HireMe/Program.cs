@@ -7,6 +7,7 @@ using Hangfire;
 using HangfireBasicAuthenticationFilter;
 using HireMe.Authentication;
 using HireMe.BackgroundJobs;
+using HireMe.Logs;
 using HireMe.Cache;
 using HireMe.Consts;
 using HireMe.CustomErrors;
@@ -98,6 +99,10 @@ namespace HireMe
             builder.Services.AddScoped<IEmployerDashboardService, EmployerDashboardService>();
             builder.Services.AddScoped<IWorkerDashboardService, WorkerDashboardService>();
             builder.Services.AddScoped<IFeedbackService, FeedbackService>();
+
+            // Configure Telegram Settings
+            builder.Services.Configure<TelegramSettings>(builder.Configuration.GetSection("TelegramSettings"));
+            builder.Services.AddSingleton<ITelegramLogService, TelegramLogService>();
 
 
             builder.Services.AddScoped<IImageProfileService, ImageProfileService>();

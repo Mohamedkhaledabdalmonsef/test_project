@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Diagnostics;
+﻿using HireMe.Logs;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HireMe.CustomErrors
@@ -6,13 +7,36 @@ namespace HireMe.CustomErrors
     public class GlobalExceptionHandler : IExceptionHandler
     {
         private readonly ILogger _logger;
-        public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger)
+        private readonly ITelegramLogService _telegramLogService;
+
+        public GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, ITelegramLogService telegramLogService)
         {
             _logger = logger;
+            _telegramLogService = telegramLogService;
         }
+
         public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
         {
             _logger.LogError(exception, "Something Went Wrong : {Message}", exception.Message);
+
+            // Send exception details to Telegram
+            var errorMessage = $"Endpoint: {httpContext.Request.Method} {httpContext.Request.Path}\n" +
+                               $"Exception Type: {exception.GetType().Name}\n" +
+                               $"Message: {exception.Message}\n" +
+                               $"StackTrace: {exception.StackTrace}";
+
+            // Fire and forget - don't wait for Telegram to prevent blocking the response
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await _telegramLogService.SendLogAsync(errorMessage, "Error");
+                }
+                catch
+                {
+                    // Silently fail if Telegram notification fails
+                }
+            }, cancellationToken);
 
             var problemDetails = new ProblemDetails
             {
