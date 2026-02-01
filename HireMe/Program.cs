@@ -99,6 +99,7 @@ namespace HireMe
             builder.Services.AddScoped<IEmployerDashboardService, EmployerDashboardService>();
             builder.Services.AddScoped<IWorkerDashboardService, WorkerDashboardService>();
             builder.Services.AddScoped<IFeedbackService, FeedbackService>();
+            builder.Services.AddScoped<IMessageService, MessageService>();
 
             // Configure Telegram Settings
             builder.Services.Configure<TelegramSettings>(builder.Configuration.GetSection("TelegramSettings"));
