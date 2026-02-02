@@ -169,5 +169,67 @@ namespace HireMe.Controllers
 
             return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
         }
+
+        /// <summary>
+        /// Mark messages as read in a job connection
+        /// </summary>
+        /// <param name="request">Request containing job connection ID and array of message IDs to mark as read</param>
+        /// <param name="cancellationToken">Cancellation token</param>
+        /// <returns>Success status</returns>
+        /// <remarks>
+        /// **Marks specified messages as read for the authenticated user.**
+        /// 
+        /// **Validation Rules:**
+        /// - JobConnectionId: Must be greater than 0
+        /// - MessageIds: Cannot be null or empty, all IDs must be greater than 0
+        /// 
+        /// **Business Rules:**
+        /// - User must be authenticated
+        /// - User must be part of the job connection (worker or employer)
+        /// - Only messages sent TO the user can be marked as read (not their own messages)
+        /// - Messages must belong to the specified job connection
+        /// - Already read messages are ignored (no error)
+        /// - Sets IsRead to true and ReadAt to current UTC timestamp
+        /// 
+        /// **Use Cases:**
+        /// - Mark messages as read when user opens/views the chat
+        /// - Mark individual messages when they scroll into view
+        /// - Bulk mark all unread messages when entering chat screen
+        /// 
+        /// Sample request:
+        /// 
+        ///     PUT /Messages/mark-as-read
+        ///     {
+        ///         "jobConnectionId": 5,
+        ///         "messageIds": [101, 102, 103]
+        ///     }
+        /// 
+        /// **Behavior:**
+        /// - If no unread messages match the criteria, returns success (idempotent)
+        /// - Only updates messages that are currently unread
+        /// - Ignores message IDs that don't exist or don't belong to the connection
+        /// - Cannot mark your own sent messages as read (they're always "read" by you)
+        ///     
+        /// </remarks>
+        /// <response code="200">Messages marked as read successfully</response>
+        /// <response code="400">Bad request - Possible errors:
+        /// - **JobConnectionNotFound** (Code: Message.JobConnectionNotFound): The specified job connection does not exist
+        /// - **UnauthorizedMessage** (Code: Message.UnauthorizedMessage): User is not part of this job connection
+        /// </response>
+        /// <response code="401">Unauthorized - User must be authenticated</response>
+        [HttpPut("mark-as-read")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> MarkMessagesAsRead(
+            [FromBody] MarkMessagesAsReadRequest request,
+            CancellationToken cancellationToken)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            var result = await _messageService.MarkMessagesAsReadAsync(userId!, request, cancellationToken);
+
+            return result.IsSuccess ? Ok() : BadRequest(result.Error);
+        }
     }
 }

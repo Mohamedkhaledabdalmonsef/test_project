@@ -15,6 +15,7 @@ namespace HireMe.Services
     {
         Task<Result> SendMessageAsync(string senderId, SendMessageRequest request, CancellationToken cancellationToken = default);
         Task<Result<ChatResponse>> GetChatAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default);
+        Task<Result> MarkMessagesAsReadAsync(string userId, MarkMessagesAsReadRequest request, CancellationToken cancellationToken = default);
     }
 
     public class MessageService : IMessageService
@@ -170,6 +171,55 @@ namespace HireMe.Services
                 userId, jobConnectionId, messages.Count);
 
             return Result.Success(response);
+        }
+
+        public async Task<Result> MarkMessagesAsReadAsync(string userId, MarkMessagesAsReadRequest request, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("User {UserId} attempting to mark {MessageCount} messages as read for job connection {JobConnectionId}", 
+                userId, request.MessageIds.Length, request.JobConnectionId);
+
+            // Retrieve the job connection
+            var jobConnection = await _context.JobConnections
+                .AsNoTracking()
+                .FirstOrDefaultAsync(jc => jc.Id == request.JobConnectionId, cancellationToken);
+
+            if (jobConnection is null)
+            {
+                _logger.LogWarning("Job connection {JobConnectionId} not found", request.JobConnectionId);
+                return Result.Failure(MessageErrors.JobConnectionNotFound);
+            }
+
+            // Check if user is part of this job connection
+            if (jobConnection.WorkerId != userId && jobConnection.EmployerId != userId)
+            {
+                _logger.LogWarning("User {UserId} attempted to mark messages as read for unauthorized job connection {JobConnectionId}", 
+                    userId, request.JobConnectionId);
+                return Result.Failure(MessageErrors.UnauthorizedMessage);
+            }
+
+            // Mark messages as read using ExecuteUpdate for better performance
+            var readAt = DateTime.UtcNow;
+            var affectedRows = await _context.Messages
+                .Where(m => request.MessageIds.Contains(m.Id) 
+                    && m.JobConnectionId == request.JobConnectionId
+                    && m.SenderId != userId  // Only mark messages received by this user
+                    && !m.IsRead)  // Only mark unread messages
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(m => m.IsRead, true)
+                    .SetProperty(m => m.ReadAt, readAt)
+                    .SetProperty(m => m.UpdatedAt, readAt),
+                    cancellationToken);
+
+            if (affectedRows == 0)
+            {
+                _logger.LogInformation("No unread messages found to mark as read for user {UserId}", userId);
+                return Result.Success();
+            }
+
+            _logger.LogInformation("User {UserId} marked {MessageCount} messages as read in job connection {JobConnectionId}", 
+                userId, affectedRows, request.JobConnectionId);
+
+            return Result.Success();
         }
 
         private string GetReceiverId(JobConnection jobConnection, string senderId)
