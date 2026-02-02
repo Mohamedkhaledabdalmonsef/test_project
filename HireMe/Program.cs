@@ -30,8 +30,10 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.SignalR;
 using Serilog;
 using SharpGrip.FluentValidation.AutoValidation.Mvc.Extensions;
+using HireMe.Hubs;
 
 namespace HireMe
 {
@@ -64,6 +66,10 @@ namespace HireMe
             // fluent validation
             builder.Services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
             builder.Services.AddFluentValidationAutoValidation();
+
+            // Add SignalR
+            builder.Services.AddSignalR();
+            builder.Services.AddSingleton<IUserIdProvider, CustomUserIdProvider>();
 
             builder.Services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("connectionString")));
@@ -146,6 +152,20 @@ namespace HireMe
                     ValidIssuer = JwtSetting.Issuer,
                     ValidAudience = JwtSetting.Audience,
 
+                };
+                // Configure JWT for SignalR WebSocket connections
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        var path = context.HttpContext.Request.Path;
+                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/chathub"))
+                        {
+                            context.Token = accessToken;
+                        }
+                        return Task.CompletedTask;
+                    }
                 };
             })
             .AddGoogle(options =>
@@ -273,6 +293,8 @@ namespace HireMe
             app.UseExceptionHandler();
 
             app.UseStaticFiles();
+
+            app.MapHub<ChatHub>("/chathub");
 
             app.Run();
         }

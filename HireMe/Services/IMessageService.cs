@@ -3,8 +3,10 @@ using HireMe.Contracts.Message.Responses;
 using HireMe.CustomErrors;
 using HireMe.CustomResult;
 using HireMe.Enums;
+using HireMe.Hubs;
 using HireMe.Models;
 using HireMe.Persistence;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace HireMe.Services
@@ -20,10 +22,13 @@ namespace HireMe.Services
         private readonly AppDbContext _context;
         private readonly ILogger<MessageService> _logger;
 
-        public MessageService(AppDbContext context, ILogger<MessageService> logger)
+        private readonly IHubContext<ChatHub, IChatClient> _chatHubContext;
+
+        public MessageService(AppDbContext context, ILogger<MessageService> logger, IHubContext<ChatHub, IChatClient> chatHubContext)
         {
             _context = context;
             _logger = logger;
+            _chatHubContext = chatHubContext;
         }
 
         // TODO : send message to connected users via SignalR or notification if not open chat
@@ -79,6 +84,20 @@ namespace HireMe.Services
             await _context.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("User {UserId} successfully sent message", senderId);
+
+            // Notify connected clients via SignalR
+            var chatMessageResponse = new ChatMessageResponse(
+                message.Id,
+                message.Content,
+                message.SentAt,
+                message.IsRead,
+                message.ReadAt,
+                false // IsMine = false for the receiver
+            );
+            string receiverId = GetReceiverId(jobConnection, senderId);
+            // broadcast message to receiver
+            await _chatHubContext.Clients.User(receiverId)
+                .ReceiveChatMessage(chatMessageResponse);
 
             return Result.Success();
         }
@@ -152,5 +171,11 @@ namespace HireMe.Services
 
             return Result.Success(response);
         }
+
+        private string GetReceiverId(JobConnection jobConnection, string senderId)
+        {
+            return jobConnection.WorkerId == senderId ? jobConnection.EmployerId : jobConnection.WorkerId;
+        }
     }
+
 }
