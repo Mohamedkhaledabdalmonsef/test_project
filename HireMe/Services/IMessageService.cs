@@ -1,4 +1,5 @@
 using HireMe.Contracts.Message.Requests;
+using HireMe.Contracts.Message.Responses;
 using HireMe.CustomErrors;
 using HireMe.CustomResult;
 using HireMe.Enums;
@@ -11,6 +12,7 @@ namespace HireMe.Services
     public interface IMessageService
     {
         Task<Result> SendMessageAsync(string senderId, SendMessageRequest request, CancellationToken cancellationToken = default);
+        Task<Result<ChatResponse>> GetChatAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default);
     }
 
     public class MessageService : IMessageService
@@ -79,6 +81,76 @@ namespace HireMe.Services
             _logger.LogInformation("User {UserId} successfully sent message", senderId);
 
             return Result.Success();
+        }
+
+        public async Task<Result<ChatResponse>> GetChatAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("User {UserId} attempting to load chat for job connection {JobConnectionId}", userId, jobConnectionId);
+
+            // Retrieve the job connection with participants and messages
+            var jobConnection = await _context.JobConnections
+                .Where(jc => jc.Id == jobConnectionId)
+                .Select(jc => new {
+                    jc.Id,
+                    jc.WorkerId,
+                    jc.EmployerId,
+                    Worker = new {  jc.Worker.FirstName, jc.Worker.LastName, jc.Worker.ImageProfile },
+                    Employer = new { jc.Employer.FirstName, jc.Employer.LastName, jc.Employer.ImageProfile }
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (jobConnection is null)
+            {
+                _logger.LogWarning("Job connection {JobConnectionId} not found", jobConnectionId);
+                return Result.Failure<ChatResponse>(MessageErrors.JobConnectionNotFound);
+            }
+
+            // Check if user is part of this job connection
+            if (jobConnection.WorkerId != userId && jobConnection.EmployerId != userId)
+            {
+                _logger.LogWarning("User {UserId} attempted to access unauthorized job connection {JobConnectionId}", userId, jobConnectionId);
+                return Result.Failure<ChatResponse>(MessageErrors.UnauthorizedMessage);
+            }
+
+            // Determine the other participant
+            var otherParticipant = jobConnection.WorkerId == userId
+                ? new OtherParticipantResponse(
+                    jobConnection.EmployerId,
+                    $"{jobConnection.Employer.FirstName} {jobConnection.Employer.LastName}",
+                    jobConnection.Employer.ImageProfile)
+                : new OtherParticipantResponse(
+                    jobConnection.WorkerId,
+                    $"{jobConnection.Worker.FirstName} {jobConnection.Worker.LastName}",
+                    jobConnection.Worker.ImageProfile);
+
+
+
+            // Retrieve messages for this job connection
+            var messages = await _context.Messages
+                .Where(m => m.JobConnectionId == jobConnectionId)
+                .OrderBy(m => m.SentAt)
+                .Select(m => new ChatMessageResponse(
+                    m.Id,
+                    m.Content,
+                    m.SentAt,
+                    m.IsRead,
+                    m.ReadAt,
+                    m.SenderId == userId
+                ))
+                .ToListAsync(cancellationToken);
+
+
+
+            var response = new ChatResponse(
+                jobConnectionId,
+                otherParticipant,
+                messages
+            );
+
+            _logger.LogInformation("User {UserId} successfully loaded chat for job connection {JobConnectionId} with {MessageCount} messages", 
+                userId, jobConnectionId, messages.Count);
+
+            return Result.Success(response);
         }
     }
 }

@@ -66,5 +66,108 @@ namespace HireMe.Controllers
 
             return result.IsSuccess ? Ok() : BadRequest(result.Error);
         }
+
+        /// <summary>
+        /// Get chat messages for a job connection
+        /// </summary>
+        /// <param name="jobConnectionId">The job connection ID to load chat for (must be a positive integer)</param>
+        /// <param name="cancellationToken">Cancellation token</param>
+        /// <returns>Chat conversation with other participant details and all messages</returns>
+        /// <remarks>
+        /// **Retrieves the complete chat conversation for a job connection with:**
+        /// - Other participant information (ID, full name, profile image URL)
+        /// - All messages ordered chronologically by sent time
+        /// - IsMine boolean flag on each message for easy sender identification (true if authenticated user sent it)
+        /// - Message read status and timestamps
+        /// 
+        /// **Validation Rules:**
+        /// - jobConnectionId: Must be a positive integer
+        /// 
+        /// **Business Rules:**
+        /// - User must be authenticated
+        /// - User must be either the worker or employer of the specified job connection
+        /// - Job connection must exist in the system
+        /// 
+        /// **Use Cases:**
+        /// - Display chat history in mobile/web applications
+        /// - Load conversation when user taps on a job connection
+        /// - Show message history with visual distinction between sent and received messages
+        /// 
+        /// Sample request:
+        /// 
+        ///     GET /Messages/5
+        /// 
+        /// Sample response:
+        /// 
+        ///     {
+        ///         "jobConnectionId": 5,
+        ///         "otherParticipant": {
+        ///             "id": "employer-uuid-123",
+        ///             "name": "Ahmed Hassan",
+        ///             "imageUrl": "https://example.com/profiles/ahmed.jpg"
+        ///         },
+        ///         "messages": [
+        ///             {
+        ///                 "id": 101,
+        ///                 "content": "Hello, I'm interested in this position",
+        ///                 "sentAt": "2026-02-01T10:30:00Z",
+        ///                 "isRead": true,
+        ///                 "readAt": "2026-02-01T10:35:00Z",
+        ///                 "isMine": true
+        ///             },
+        ///             {
+        ///                 "id": 102,
+        ///                 "content": "Great! When can you start?",
+        ///                 "sentAt": "2026-02-01T10:40:00Z",
+        ///                 "isRead": true,
+        ///                 "readAt": "2026-02-01T10:45:00Z",
+        ///                 "isMine": false
+        ///             },
+        ///             {
+        ///                 "id": 103,
+        ///                 "content": "I can start next week",
+        ///                 "sentAt": "2026-02-01T11:00:00Z",
+        ///                 "isRead": false,
+        ///                 "readAt": null,
+        ///                 "isMine": true
+        ///             }
+        ///         ]
+        ///     }
+        /// 
+        /// **Response Fields:**
+        /// - jobConnectionId: The ID of the job connection
+        /// - otherParticipant: Information about the other person in the conversation
+        ///   * id: User ID (UUID string)
+        ///   * name: Full name (first name + last name)
+        ///   * imageUrl: Profile image URL (null if not set)
+        /// - messages: Array of messages ordered by sentAt (oldest first)
+        ///   * id: Unique message ID
+        ///   * content: Message text content (max 2000 characters)
+        ///   * sentAt: UTC timestamp when message was sent
+        ///   * isRead: Whether the message has been read
+        ///   * readAt: UTC timestamp when message was read (null if not read)
+        ///   * isMine: true if the authenticated user sent this message, false otherwise
+        ///     
+        /// </remarks>
+        /// <response code="200">Chat loaded successfully with all messages and participant information</response>
+        /// <response code="400">Bad request - Possible errors:
+        /// - **JobConnectionNotFound** (Code: Message.JobConnectionNotFound): The specified job connection does not exist
+        /// - **UnauthorizedMessage** (Code: Message.UnauthorizedMessage): User is not part of this job connection (not the worker or employer)
+        /// </response>
+        /// <response code="401">Unauthorized - User must be authenticated with a valid JWT token</response>
+        [HttpGet("{jobConnectionId}")]
+        [ProducesResponseType(typeof(Contracts.Message.Responses.ChatResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> GetChat(
+            [FromRoute] int jobConnectionId,
+            CancellationToken cancellationToken)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            var result = await _messageService.GetChatAsync(userId!, jobConnectionId, cancellationToken);
+
+            return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        }
     }
 }

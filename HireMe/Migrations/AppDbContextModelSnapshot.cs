@@ -400,6 +400,76 @@ namespace HireMe.Migrations
                     b.ToTable("JobConnections");
                 });
 
+            modelBuilder.Entity("HireMe.Models.Message", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasComment("Message content with max 2000 characters");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRead")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("JobConnectionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2")
+                        .HasComment("UTC timestamp when message was read");
+
+                    b.Property<string>("SenderId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("SentAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()")
+                        .HasComment("UTC timestamp when message was sent");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDeleted")
+                        .HasDatabaseName("IX_Message_IsDeleted");
+
+                    b.HasIndex("JobConnectionId", "SentAt")
+                        .HasDatabaseName("IX_Message_JobConnection_SentAt")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("SenderId", "SentAt")
+                        .HasDatabaseName("IX_Message_Sender_SentAt")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("JobConnectionId", "IsRead", "SentAt")
+                        .HasDatabaseName("IX_Message_JobConnection_IsRead_SentAt")
+                        .HasFilter("[IsDeleted] = 0 AND [IsRead] = 0");
+
+                    b.HasIndex("JobConnectionId", "SenderId", "SentAt")
+                        .HasDatabaseName("IX_Message_JobConnection_Sender")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Messages");
+                });
+
             modelBuilder.Entity("HireMe.Models.Question", b =>
                 {
                     b.Property<int>("Id")
@@ -714,6 +784,27 @@ namespace HireMe.Migrations
                     b.Navigation("Worker");
                 });
 
+            modelBuilder.Entity("HireMe.Models.Message", b =>
+                {
+                    b.HasOne("HireMe.Models.JobConnection", "JobConnection")
+                        .WithMany("Messages")
+                        .HasForeignKey("JobConnectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_Message_JobConnection");
+
+                    b.HasOne("HireMe.Models.ApplicationUser", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_Message_Sender");
+
+                    b.Navigation("JobConnection");
+
+                    b.Navigation("Sender");
+                });
+
             modelBuilder.Entity("HireMe.Models.Question", b =>
                 {
                     b.HasOne("HireMe.Models.Job", "Job")
@@ -805,6 +896,11 @@ namespace HireMe.Migrations
                     b.Navigation("Applications");
 
                     b.Navigation("Questions");
+                });
+
+            modelBuilder.Entity("HireMe.Models.JobConnection", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("HireMe.Models.Question", b =>

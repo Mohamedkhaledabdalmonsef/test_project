@@ -38,7 +38,7 @@ namespace HireMe.Persistence.ModelConfiguration
 
             // Relationships
             builder.HasOne(m => m.JobConnection)
-                .WithMany()
+                .WithMany(jc => jc.Messages)
                 .HasForeignKey(m => m.JobConnectionId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_Message_JobConnection");
