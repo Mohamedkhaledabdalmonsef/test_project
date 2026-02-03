@@ -32,9 +32,10 @@ namespace HireMe.CustomErrors
                 {
                     await _telegramLogService.SendLogAsync(errorMessage, "Error");
                 }
-                catch
+                catch (Exception telegramEx)
                 {
-                    // Silently fail if Telegram notification fails
+                    // Log the failure to send to Telegram
+                    _logger.LogWarning(telegramEx, "Failed to send error log to Telegram: {TelegramError}", telegramEx.Message);
                 }
             }, cancellationToken);
 
