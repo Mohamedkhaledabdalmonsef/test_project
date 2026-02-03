@@ -17,6 +17,13 @@ namespace HireMe.Persistence.ModelConfiguration
                 .WithMany()
                 .HasForeignKey(a => a.EmployerId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Create a filtered unique index on QuestionId that only applies to non-deleted records
+            // This allows multiple soft-deleted answers for the same question while maintaining
+            // uniqueness for active answers
+            builder.HasIndex(a => a.QuestionId)
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0");
         }
     }
 }

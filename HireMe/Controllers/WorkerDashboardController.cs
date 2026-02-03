@@ -136,4 +136,77 @@ public class WorkerDashboardController : ControllerBase
         var dashboard = await _workerDashboardService.GetWorkerDashboardAsync(workerId!, cancellationToken);
         return dashboard.IsSuccess ? Ok(dashboard.Value) : BadRequest(dashboard.Error);
     }
+
+    /// <summary>
+    /// Get worker's questions with job and answer details
+    /// </summary>
+    /// <remarks>
+    /// Returns questions asked by the worker filtered by answer status and job connection history.
+    /// 
+    /// **Filtering Logic**:
+    /// - Questions are filtered to only show those created AFTER the latest JobConnection.CreatedAt (if exists)
+    /// - This separates current job search questions from historical employment data
+    /// - Optional hasAnswer parameter filters by answer status
+    /// 
+    /// **Response Structure**:
+    /// - totalQuestions: Total count of questions matching filters
+    /// - hasAnswer: Whether at least one question has been answered
+    /// - items: List of questions with job, question, and answer details
+    /// 
+    /// **Query Parameters**:
+    /// - hasAnswer (optional): Filter questions by answer status
+    ///   - true: Only return answered questions
+    ///   - false: Only return unanswered questions
+    ///   - null/omitted: Return all questions
+    /// 
+    /// **Question Status**:
+    /// - If Answer is null: Question is unanswered
+    /// - If Answer exists: Question has been answered by employer
+    /// - IsUpdated flag indicates if question/answer was edited after creation
+    /// 
+    /// **Sample Response**:
+    /// 
+    ///     {
+    ///         "totalQuestions": 5,
+    ///         "hasAnswer": true,
+    ///         "items": [
+    ///             {
+    ///                 "job": {
+    ///                     "id": 10,
+    ///                     "title": "Software Engineer",
+    ///                     "salary": 5000.00,
+    ///                     "createdAt": "2026-01-15T10:00:00Z",
+    ///                     "isUpdated": false
+    ///                 },
+    ///                 "question": {
+    ///                     "id": 25,
+    ///                     "title": "What are the working hours?",
+    ///                     "createdAt": "2026-01-20T14:30:00Z",
+    ///                     "isUpdated": false
+    ///                 },
+    ///                 "answer": {
+    ///                     "id": 12,
+    ///                     "text": "Working hours are 9 AM to 5 PM",
+    ///                     "createdAt": "2026-01-21T09:00:00Z",
+    ///                     "isUpdated": false
+    ///                 }
+    ///             }
+    ///         ]
+    ///     }
+    /// </remarks>
+    /// <param name="hasAnswer">Optional filter: true for answered questions, false for unanswered, null for all.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="200">Questions retrieved successfully.</response>
+    /// <response code="401">User is not authenticated.</response>
+    /// <response code="403">User is not authorized (not a worker).</response>
+    [HttpGet("questions")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetQuestions([FromQuery] bool? hasAnswer, CancellationToken cancellationToken = default)
+    {
+        var workerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var result = await _workerDashboardService.GetWorkerQuestionsAsync(workerId!, hasAnswer, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
 }

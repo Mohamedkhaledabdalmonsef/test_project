@@ -48,6 +48,16 @@ public interface IWorkerDashboardService
     /// }
     /// </example>
     Task<Result<WorkerDashboardResponse>> GetWorkerDashboardAsync(string workerId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets all questions asked by the worker with job and answer details.
+    /// Filters questions by latest job connection date and optional answer status.
+    /// </summary>
+    /// <param name="workerId">The ID of the worker.</param>
+    /// <param name="hasAnswer">Optional filter: true for answered, false for unanswered, null for all.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A Result containing WorkerDashboardQuestionsResponse with questions, jobs, and answers.</returns>
+    Task<Result<WorkerDashboardQuestionsResponse>> GetWorkerQuestionsAsync(string workerId, bool? hasAnswer, CancellationToken cancellationToken = default);
 }
 
 public class WorkerDashboardService : IWorkerDashboardService
@@ -268,5 +278,93 @@ public class WorkerDashboardService : IWorkerDashboardService
             })
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets all questions asked by the worker with job and answer details.
+    /// Filters questions to only those created after the latest job connection date.
+    /// Orders questions by most recent first.
+    /// </summary>
+    public async Task<Result<WorkerDashboardQuestionsResponse>> GetWorkerQuestionsAsync(string workerId, bool? hasAnswer, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Fetching questions for WorkerId: {WorkerId}, HasAnswer filter: {HasAnswer}", workerId, hasAnswer);
+
+        // Get the latest job connection date to filter questions
+        var latestJobConnectionDate = await GetLatestJobConnectionDateAsync(workerId, cancellationToken);
+
+        // Build query with filters
+        var questionsQuery = _context.Questions
+            .Where(q => q.WorkerId == workerId);
+
+        // Filter by latest job connection date if exists
+        if (latestJobConnectionDate.HasValue)
+        {
+            questionsQuery = questionsQuery.Where(q => q.CreatedAt > latestJobConnectionDate.Value);
+        }
+        // Apply hasAnswer filter if specified
+        if (hasAnswer.HasValue)
+        {
+            if (hasAnswer.Value)
+            {
+                questionsQuery = questionsQuery.Where(q => q.Answer != null && q.Answer.IsDeleted == false);
+            }
+            else
+            {
+                questionsQuery = questionsQuery.Where(q => q.Answer == null || q.Answer.IsDeleted == true);
+            }
+        }
+
+
+
+
+        // Get questions with job and answer details
+        var questions = await questionsQuery
+            .OrderByDescending(q => q.CreatedAt)
+            .Select(q => new WorkerDashboardQuestionItemResponse
+            {
+                Job = new JobDashboardSummaryResponse
+                {
+                    Id = q.Job!.Id,
+                    Title = q.Job.JobTitle,
+                    Salary = q.Job.Salary,
+                    Status = q.Job.Status.ToString(),
+                    CreatedAt = q.Job.CreatedAt,
+                    IsUpdated = q.Job.UpdatedAt != null
+                },
+                Question = new QuestionDashboardSummaryResponse
+                {
+                    Id = q.Id,
+                    Title = q.QuestionText,
+                    CreatedAt = q.CreatedAt,
+                    IsUpdated = q.UpdatedAt != null
+                },
+                Answer = q.Answer != null && !q.Answer.IsDeleted ? new AnswerDashboardSummaryResponse
+                {
+                    Id = q.Answer.Id,
+                    Text = q.Answer.AnswerText,
+                    CreatedAt = q.Answer.CreatedAt,
+                    IsUpdated = q.Answer.UpdatedAt != null
+                } : null,
+                Actions = new QuestionsActionResponse
+                {
+                    canUpdate = (q.Answer == null || q.Answer.IsDeleted) && q.Job!.Status == JobStatus.Published,
+                    canDelete = (q.Answer == null || q.Answer.IsDeleted) && q.Job!.Status == JobStatus.Published
+                }
+            })
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var totalQuestions = questions.Count;
+
+        _logger.LogInformation("Retrieved {Count} questions for WorkerId: {WorkerId}, HasAnswer: {HasAnswer}", 
+            totalQuestions, workerId, hasAnswer);
+
+        var response = new WorkerDashboardQuestionsResponse
+        {
+            totalQuestions = totalQuestions,
+            items = questions
+        };
+
+        return Result.Success(response);
     }
 }
