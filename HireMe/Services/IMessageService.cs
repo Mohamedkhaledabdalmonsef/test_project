@@ -219,6 +219,11 @@ namespace HireMe.Services
             _logger.LogInformation("User {UserId} marked {MessageCount} messages as read in job connection {JobConnectionId}", 
                 userId, affectedRows, request.JobConnectionId);
 
+            // Notify connected clients via SignalR
+            string ReceiverId = GetReceiverId(jobConnection, userId);
+            await _chatHubContext.Clients.User(ReceiverId)
+                .MarkChatMessagesAsRead(request.MessageIds);
+
             return Result.Success();
         }
 

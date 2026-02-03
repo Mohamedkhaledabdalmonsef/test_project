@@ -11,6 +11,8 @@ namespace HireMe.Hubs
     public interface IChatClient
     {
         Task ReceiveChatMessage(ChatMessageResponse chatMessageResponse);
+
+        Task MarkChatMessagesAsRead(int[] MessagesId);
     }
 
     [Authorize]
