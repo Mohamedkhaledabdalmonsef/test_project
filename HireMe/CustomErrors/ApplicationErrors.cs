@@ -16,5 +16,6 @@ namespace HireMe.CustomErrors
         public static Error InvalidApplicationStatus = new Error("InvalidApplicationStatus", "Cannot accept this application. The application status has already been changed.");
         public static Error JobNotOwnedByEmployer = new Error("JobNotOwnedByEmployer", "You do not have permission to accept applications for this job.");
         public static Error WorkerHasActiveConnection = new Error("WorkerHasActiveConnection", "This worker already has an active job connection and cannot be accepted for another job.");
+        public static Error WorkerCannotApplyWithActiveConnection = new Error("WorkerCannotApplyWithActiveConnection", "You cannot apply to new jobs while you have an active job connection. Please complete your current job first.");
     }
 }

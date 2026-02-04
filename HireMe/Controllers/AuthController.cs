@@ -119,6 +119,13 @@ namespace HireMe.Controllers
             return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
         }
 
+        [HttpGet("test")]
+        public IActionResult Test()
+        {
+            throw new NotImplementedException();
+            return Ok("Auth Controller is working!");
+        }
+
 
 
     }

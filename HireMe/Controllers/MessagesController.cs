@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using HireMe.Contracts.Message.Requests;
+using HireMe.Contracts.Message.Responses;
 using HireMe.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -43,7 +44,7 @@ namespace HireMe.Controllers
         ///     }
         ///     
         /// </remarks>
-        /// <response code="200">Message sent successfully</response>
+        /// <response code="200">Message sent successfully with message details and IsMine flag set to true</response>
         /// <response code="400">Bad request - Possible errors:
         /// - JobConnectionNotFound: The specified job connection does not exist
         /// - JobConnectionNotActive: The connection is not in Active status
@@ -53,7 +54,7 @@ namespace HireMe.Controllers
         /// </response>
         /// <response code="401">Unauthorized - User must be authenticated</response>
         [HttpPost]
-        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ChatMessageResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> SendMessage(
@@ -64,7 +65,7 @@ namespace HireMe.Controllers
 
             var result = await _messageService.SendMessageAsync(senderId!, request, cancellationToken);
 
-            return result.IsSuccess ? Ok() : BadRequest(result.Error);
+            return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
         }
 
         /// <summary>

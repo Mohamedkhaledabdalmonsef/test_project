@@ -66,6 +66,18 @@ namespace HireMe.Services
                 return Result.Failure<Application>(ApplicationErrors.AlreadyApplied);
             }
 
+            // Check if worker already has an active connection
+            var workerHasActiveConnection = await _context.JobConnections
+                .AnyAsync(jc => jc.WorkerId == workerId && 
+                               jc.Status == JobConnectionStatus.Active, 
+                          cancellationToken);
+
+            if (workerHasActiveConnection)
+            {
+                _logger.LogWarning("Application creation failed: Worker {WorkerId} already has an active job connection", workerId);
+                return Result.Failure<Application>(ApplicationErrors.WorkerCannotApplyWithActiveConnection);
+            }
+
             var application = new Application
             {
                 JobId = request.JobId,

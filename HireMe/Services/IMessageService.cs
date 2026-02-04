@@ -13,7 +13,7 @@ namespace HireMe.Services
 {
     public interface IMessageService
     {
-        Task<Result> SendMessageAsync(string senderId, SendMessageRequest request, CancellationToken cancellationToken = default);
+        Task<Result<ChatMessageResponse>> SendMessageAsync(string senderId, SendMessageRequest request, CancellationToken cancellationToken = default);
         Task<Result<ChatResponse>> GetChatAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default);
         Task<Result> MarkMessagesAsReadAsync(string userId, MarkMessagesAsReadRequest request, CancellationToken cancellationToken = default);
     }
@@ -33,26 +33,28 @@ namespace HireMe.Services
         }
 
         // TODO : send message to connected users via SignalR or notification if not open chat
-        public async Task<Result> SendMessageAsync(string senderId, SendMessageRequest request, CancellationToken cancellationToken = default)
+        public async Task<Result<ChatMessageResponse>> SendMessageAsync(string senderId, SendMessageRequest request, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("User {UserId} attempting to send message to job connection {JobConnectionId}", senderId, request.JobConnectionId);
 
 
             // Retrieve the job connection with participants
             var jobConnection = await _context.JobConnections
+                .Include(jc => jc.Worker)
+                .Include(jc => jc.Employer)
                 .FirstOrDefaultAsync(jc => jc.Id == request.JobConnectionId, cancellationToken);
 
             if (jobConnection is null)
             {
                 _logger.LogWarning("Job connection {JobConnectionId} not found", request.JobConnectionId);
-                return Result.Failure(MessageErrors.JobConnectionNotFound);
+                return Result.Failure<ChatMessageResponse>(MessageErrors.JobConnectionNotFound);
             }
 
             // Check if user is part of this job connection
             if (jobConnection.WorkerId != senderId && jobConnection.EmployerId != senderId)
             {
                 _logger.LogWarning("User {UserId} attempted to send message to unauthorized job connection {JobConnectionId}", senderId, request.JobConnectionId);
-                return Result.Failure(MessageErrors.UnauthorizedMessage);
+                return Result.Failure<ChatMessageResponse>(MessageErrors.UnauthorizedMessage);
             }
 
             // Check if job connection is active
@@ -60,7 +62,7 @@ namespace HireMe.Services
             {
                 _logger.LogWarning("User {UserId} attempted to send message to inactive job connection {JobConnectionId} with status {Status}", 
                     senderId, request.JobConnectionId, jobConnection.Status);
-                return Result.Failure(MessageErrors.JobConnectionNotActive);
+                return Result.Failure<ChatMessageResponse>(MessageErrors.JobConnectionNotActive);
             }
 
             // Check if interaction period has ended
@@ -68,7 +70,7 @@ namespace HireMe.Services
             {
                 _logger.LogWarning("User {UserId} attempted to send message after interaction period ended for job connection {JobConnectionId}", 
                     senderId, request.JobConnectionId);
-                return Result.Failure(MessageErrors.InteractionPeriodEnded);
+                return Result.Failure<ChatMessageResponse>(MessageErrors.InteractionPeriodEnded);
             }
 
             // Create the message
@@ -86,21 +88,31 @@ namespace HireMe.Services
 
             _logger.LogInformation("User {UserId} successfully sent message", senderId);
 
-            // Notify connected clients via SignalR
-            var chatMessageResponse = new ChatMessageResponse(
+
+
+            // Notify connected receiver via SignalR (IsMine = false for receiver)
+            var receiverMessageResponse = GenerateChatMessageResponse(message, false);
+
+            string receiverId = GetReceiverId(jobConnection, senderId);
+            // broadcast message to receiver
+            await _chatHubContext.Clients.User(receiverId)
+                .ReceiveChatMessage(receiverMessageResponse);
+
+            var senderMessageResponse = GenerateChatMessageResponse(message, true);
+
+            return Result.Success(senderMessageResponse);
+        }
+
+        private ChatMessageResponse  GenerateChatMessageResponse (Message message, bool isMine)
+        {
+            return new ChatMessageResponse(
                 message.Id,
                 message.Content,
                 message.SentAt,
                 message.IsRead,
                 message.ReadAt,
-                false // IsMine = false for the receiver
+                isMine
             );
-            string receiverId = GetReceiverId(jobConnection, senderId);
-            // broadcast message to receiver
-            await _chatHubContext.Clients.User(receiverId)
-                .ReceiveChatMessage(chatMessageResponse);
-
-            return Result.Success();
         }
 
         public async Task<Result<ChatResponse>> GetChatAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default)
