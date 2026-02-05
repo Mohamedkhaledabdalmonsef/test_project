@@ -15,5 +15,8 @@ namespace HireMe.CustomErrors
 
         public static readonly Error FeedbackAlreadyExists = 
             new("Feedback.AlreadyExists", "You have already submitted feedback for this job connection.");
+
+        public static readonly Error FeedbackNotFound = 
+            new("Feedback.NotFound", "Feedback not found for this job connection.");
     }
 }

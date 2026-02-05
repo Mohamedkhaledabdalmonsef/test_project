@@ -1,4 +1,5 @@
 using HireMe.Contracts.Feedback;
+using HireMe.Contracts.Feedback.Responses;
 using HireMe.CustomErrors;
 using HireMe.CustomResult;
 using HireMe.Persistence;
@@ -9,6 +10,7 @@ namespace HireMe.Services
     public interface IFeedbackService
     {
         Task<Result> AddFeedbackAsync(string fromUserId, AddFeedbackRequest request, CancellationToken cancellationToken = default);
+        Task<Result<FeedbackResponse>> GetMyFeedbackAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default);
     }
 
     public class FeedbackService : IFeedbackService
@@ -85,5 +87,49 @@ namespace HireMe.Services
 
             return Result.Success();
         }
+
+        public async Task<Result<FeedbackResponse>> GetMyFeedbackAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default)
+            {
+                _logger.LogInformation("Retrieving feedback for user {UserId} and JobConnection {JobConnectionId}", userId, jobConnectionId);
+
+                // Verify the job connection exists
+                var jobConnection = await _context.JobConnections
+                    .FirstOrDefaultAsync(jc => jc.Id == jobConnectionId, cancellationToken);
+
+                if (jobConnection is null)
+                {
+                    _logger.LogWarning("Feedback retrieval failed: JobConnection {JobConnectionId} not found", jobConnectionId);
+                    return Result.Failure<FeedbackResponse>(FeedbackErrors.JobConnectionNotFound);
+                }
+
+                // Verify user is part of this connection
+                if (jobConnection.EmployerId != userId && jobConnection.WorkerId != userId)
+                {
+                    _logger.LogWarning("Feedback retrieval failed: User {UserId} is not part of JobConnection {JobConnectionId}", userId, jobConnectionId);
+                    return Result.Failure<FeedbackResponse>(FeedbackErrors.NotPartOfConnection);
+                }
+
+                // Get user's feedback for this job connection
+                var feedback = await _context.Feedbacks
+                    .Where(f => f.JobConnectionId == jobConnectionId && f.FromUserId == userId)
+                    .Select(f => new FeedbackResponse(
+                        f.Id,
+                        f.JobConnectionId,
+                        f.ToUserId,
+                        f.Rating,
+                        f.Message,
+                        f.CreatedAt
+                    ))
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (feedback is null)
+                {
+                    _logger.LogWarning("Feedback not found for user {UserId} and JobConnection {JobConnectionId}", userId, jobConnectionId);
+                    return Result.Failure<FeedbackResponse>(FeedbackErrors.FeedbackNotFound);
+                }
+
+                _logger.LogInformation("Feedback retrieved successfully for user {UserId} and JobConnection {JobConnectionId}", userId, jobConnectionId);
+                return Result.Success(feedback);
+            }
     }
 }

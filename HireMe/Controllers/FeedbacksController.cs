@@ -1,4 +1,5 @@
 using HireMe.Contracts.Feedback;
+using HireMe.Contracts.Feedback.Responses;
 using HireMe.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -49,6 +50,34 @@ namespace HireMe.Controllers
             var result = await _feedbackService.AddFeedbackAsync(fromUserId, request, cancellationToken);
 
             return result.IsSuccess ? Ok() : BadRequest(result.Error);
+        }
+
+        /// <summary>
+        /// Get my feedback for a specific job connection
+        /// </summary>
+        /// <param name="jobConnectionId">The job connection ID</param>
+        /// <param name="cancellationToken">Cancellation token</param>
+        /// <returns>Feedback details if found</returns>
+        /// <remarks>
+        /// **Possible Errors:**
+        /// - **Feedback.JobConnectionNotFound** (Code: Feedback.JobConnectionNotFound): Job connection not found.
+        /// - **Feedback.NotPartOfConnection** (Code: Feedback.NotPartOfConnection): You are not part of this job connection.
+        /// - **Feedback.NotFound** (Code: Feedback.NotFound): Feedback not found for this job connection.
+        /// </remarks>
+        /// <response code="200">Returns the feedback details</response>
+        /// <response code="400">Invalid request or business rule violation</response>
+        /// <response code="401">User is not authenticated</response>
+        [HttpGet("me/feedbacks")]
+        [ProducesResponseType(typeof(FeedbackResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> GetMyFeedback([FromQuery] int jobConnectionId, CancellationToken cancellationToken)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+            var result = await _feedbackService.GetMyFeedbackAsync(userId, jobConnectionId, cancellationToken);
+
+            return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
         }
     }
 }
