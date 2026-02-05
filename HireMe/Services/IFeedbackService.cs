@@ -1,4 +1,5 @@
 using HireMe.Contracts.Feedback;
+using HireMe.Contracts.Feedback.Requests;
 using HireMe.Contracts.Feedback.Responses;
 using HireMe.CustomErrors;
 using HireMe.CustomResult;
@@ -11,6 +12,8 @@ namespace HireMe.Services
     {
         Task<Result> AddFeedbackAsync(string fromUserId, AddFeedbackRequest request, CancellationToken cancellationToken = default);
         Task<Result<FeedbackResponse>> GetMyFeedbackAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default);
+        Task<Result> UpdateFeedbackAsync(string userId, UpdateFeedbackRequest request, CancellationToken cancellationToken = default);
+        Task<Result> DeleteFeedbackAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default);
     }
 
     public class FeedbackService : IFeedbackService
@@ -131,5 +134,82 @@ namespace HireMe.Services
                 _logger.LogInformation("Feedback retrieved successfully for user {UserId} and JobConnection {JobConnectionId}", userId, jobConnectionId);
                 return Result.Success(feedback);
             }
+
+        public async Task<Result> UpdateFeedbackAsync(string userId, UpdateFeedbackRequest request, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("Updating feedback for user {UserId} and JobConnection {JobConnectionId}", userId, request.JobConnectionId);
+
+            // Get the feedback with job connection info
+            var feedback = await _context.Feedbacks
+                .Include(f => f.JobConnection)
+                .FirstOrDefaultAsync(f => f.JobConnectionId == request.JobConnectionId && f.FromUserId == userId, cancellationToken);
+
+            if (feedback is null)
+            {
+                _logger.LogWarning("Feedback update failed: Feedback not found for user {UserId} and JobConnection {JobConnectionId}", userId, request.JobConnectionId);
+                return Result.Failure(FeedbackErrors.FeedbackNotFound);
+            }
+
+            // Check if feedback is already visible
+            if (feedback.IsVisible)
+            {
+                _logger.LogWarning("Feedback update failed: Feedback {FeedbackId} is already visible", feedback.Id);
+                return Result.Failure(FeedbackErrors.FeedbackAlreadyVisible);
+            }
+
+            // Check if interaction period has ended
+            if (DateTime.UtcNow >= feedback.JobConnection!.InteractionEndDate)
+            {
+                _logger.LogWarning("Feedback update failed: Interaction period for JobConnection {JobConnectionId} has ended", request.JobConnectionId);
+                return Result.Failure(FeedbackErrors.InteractionPeriodEnded);
+            }
+
+            // Update feedback
+            feedback.Rating = request.Rating;
+            feedback.Message = request.Message;
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Feedback {FeedbackId} updated successfully for JobConnection {JobConnectionId}", feedback.Id, request.JobConnectionId);
+            return Result.Success();
+        }
+
+        public async Task<Result> DeleteFeedbackAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("Deleting feedback for user {UserId} and JobConnection {JobConnectionId}", userId, jobConnectionId);
+
+            // Get the feedback with job connection info
+            var feedback = await _context.Feedbacks
+                .Include(f => f.JobConnection)
+                .FirstOrDefaultAsync(f => f.JobConnectionId == jobConnectionId && f.FromUserId == userId, cancellationToken);
+
+            if (feedback is null)
+            {
+                _logger.LogWarning("Feedback deletion failed: Feedback not found for user {UserId} and JobConnection {JobConnectionId}", userId, jobConnectionId);
+                return Result.Failure(FeedbackErrors.FeedbackNotFound);
+            }
+
+            // Check if feedback is already visible
+            if (feedback.IsVisible)
+            {
+                _logger.LogWarning("Feedback deletion failed: Feedback {FeedbackId} is already visible", feedback.Id);
+                return Result.Failure(FeedbackErrors.FeedbackAlreadyVisible);
+            }
+
+            // Check if interaction period has ended
+            if (DateTime.UtcNow >= feedback.JobConnection!.InteractionEndDate)
+            {
+                _logger.LogWarning("Feedback deletion failed: Interaction period for JobConnection {JobConnectionId} has ended", jobConnectionId);
+                return Result.Failure(FeedbackErrors.InteractionPeriodEnded);
+            }
+
+            // Delete feedback
+            feedback.IsDeleted = true;
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Feedback {FeedbackId} deleted successfully for JobConnection {JobConnectionId}", feedback.Id, jobConnectionId);
+            return Result.Success();
+        }    
+        
     }
 }

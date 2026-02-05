@@ -18,5 +18,11 @@ namespace HireMe.CustomErrors
 
         public static readonly Error FeedbackNotFound = 
             new("Feedback.NotFound", "Feedback not found for this job connection.");
+
+        public static readonly Error FeedbackAlreadyVisible = 
+            new("Feedback.AlreadyVisible", "Cannot modify or delete feedback that is already visible.");
+
+        public static readonly Error NotFeedbackOwner = 
+            new("Feedback.NotFeedbackOwner", "You are not the owner of this feedback.");
     }
 }
