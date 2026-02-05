@@ -93,9 +93,9 @@ namespace HireMe.Services
             // Notify connected receiver via SignalR (IsMine = false for receiver)
             var receiverMessageResponse = GenerateChatMessageResponse(message, false);
 
-            string receiverId = GetReceiverId(jobConnection, senderId);
-            // broadcast message to receiver
-            await _chatHubContext.Clients.User(receiverId)
+            string groupName = $"Chat_{request.JobConnectionId}";
+            // broadcast message to all connections in this chat except the sender
+            await _chatHubContext.Clients.Group(groupName)
                 .ReceiveChatMessage(receiverMessageResponse);
 
             var senderMessageResponse = GenerateChatMessageResponse(message, true);
@@ -111,7 +111,8 @@ namespace HireMe.Services
                 message.SentAt,
                 message.IsRead,
                 message.ReadAt,
-                isMine
+                isMine,
+                message.SenderId
             );
         }
 
@@ -167,7 +168,8 @@ namespace HireMe.Services
                     m.SentAt,
                     m.IsRead,
                     m.ReadAt,
-                    m.SenderId == userId
+                    m.SenderId == userId,
+                    m.SenderId
                 ))
                 .ToListAsync(cancellationToken);
 
@@ -231,17 +233,12 @@ namespace HireMe.Services
             _logger.LogInformation("User {UserId} marked {MessageCount} messages as read in job connection {JobConnectionId}", 
                 userId, affectedRows, request.JobConnectionId);
 
-            // Notify connected clients via SignalR
-            string ReceiverId = GetReceiverId(jobConnection, userId);
-            await _chatHubContext.Clients.User(ReceiverId)
+            // Notify connected clients via SignalR to update read status in real-time
+            string groupName = $"Chat_{request.JobConnectionId}";
+            await _chatHubContext.Clients.Group(groupName)
                 .MarkChatMessagesAsRead(request.MessageIds);
 
             return Result.Success();
-        }
-
-        private string GetReceiverId(JobConnection jobConnection, string senderId)
-        {
-            return jobConnection.WorkerId == senderId ? jobConnection.EmployerId : jobConnection.WorkerId;
         }
     }
 

@@ -6,6 +6,7 @@ namespace HireMe.Contracts.Message.Responses
         DateTime SentAt,
         bool IsRead,
         DateTime? ReadAt,
-        bool IsMine
+        bool IsMine,
+        string SenderId
     );
 }
