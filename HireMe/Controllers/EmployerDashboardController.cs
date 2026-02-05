@@ -165,5 +165,71 @@ namespace HireMe.Controllers
             var recentJobs = await _employerDashboardService.GetRecentJobsAsync(employerId!, cancellationToken);
             return recentJobs.IsSuccess ? Ok(recentJobs.Value) : BadRequest(recentJobs.Error);
         }
+
+        /// <summary>
+        /// Get questions for a specific job with optional filter
+        /// </summary>
+        /// <remarks>
+        /// Returns all questions asked by workers on a specific job with:
+        /// 
+        /// Worker Information:
+        ///    - Worker ID, name, and profile image URL
+        /// 
+        /// Question Details:
+        ///    - Question ID, text, created date, and update status
+        /// 
+        /// Answer Details (if exists):
+        ///    - Answer ID, text, created date, and update status
+        /// 
+        /// Query Parameter (hasAnswer):
+        ///    - null: Returns all questions (answered and unanswered)
+        ///    - true: Returns only answered questions
+        ///    - false: Returns only unanswered questions
+        /// 
+        /// Sample response:
+        /// 
+        ///     {
+        ///         "totalQuestions": 15,
+        ///         "items": [
+        ///             {
+        ///                 "worker": {
+        ///                     "id": "user123",
+        ///                     "name": "Ahmed Ali",
+        ///                     "imageUrl": "https://example.com/profiles/ahmed.jpg"
+        ///                 },
+        ///                 "question": {
+        ///                     "id": 45,
+        ///                     "title": "What is the working schedule?",
+        ///                     "createdAt": "2026-02-04T14:30:00Z",
+        ///                     "isUpdated": false
+        ///                 },
+        ///                 "answer": {
+        ///                     "id": 12,
+        ///                     "text": "The working schedule is from 9 AM to 5 PM",
+        ///                     "createdAt": "2026-02-04T15:00:00Z",
+        ///                     "isUpdated": false
+        ///                 }
+        ///             }
+        ///         ]
+        ///     }
+        /// </remarks>
+        /// <param name="jobId">The job ID to get questions for.</param>
+        /// <param name="hasAnswer">Optional filter: true for answered, false for unanswered, null for all questions.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <response code="200">Questions returned successfully.</response>
+        /// <response code="400">Job not found or does not belong to employer.</response>
+        /// <response code="401">User is not authenticated.</response>
+        /// <response code="403">User is not authorized (not an employer).</response>
+        [HttpGet("jobs/{jobId}/questions")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetQuestions([FromRoute] int jobId, [FromQuery] bool? hasAnswer, CancellationToken cancellationToken = default)
+        {
+            var employerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _employerDashboardService.GetEmployerQuestionsAsync(employerId!, jobId, hasAnswer, cancellationToken);
+            return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        }
     }
 }

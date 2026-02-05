@@ -13,6 +13,7 @@ namespace HireMe.Services
         Task<Result<JobAnalyticsResponse>> GetJobAnalyticsAsync(string employerId, int jobId, CancellationToken cancellationToken = default);
         Task<Result<IEnumerable<RecentJobsSummaryResponse>>> GetRecentJobsAsync(string employerId, CancellationToken cancellationToken = default);
         Task<Result<EmployerDashboardResponse>> GetEmployerDashboardAsync(string employerId, CancellationToken cancellationToken = default);
+        Task<Result<EmployerDashboardQuestionsResponse>> GetEmployerQuestionsAsync(string employerId, int jobId, bool? hasAnswer, CancellationToken cancellationToken = default);
     }
 
     public class EmployerDashboardService : IEmployerDashboardService
@@ -140,6 +141,82 @@ namespace HireMe.Services
 
             _logger.LogInformation("Retrieved {JobCount} published jobs for employer {EmployerId}", 
                 publishedJobs.Count, employerId);
+
+            return Result.Success(response);
+        }
+
+        public async Task<Result<EmployerDashboardQuestionsResponse>> GetEmployerQuestionsAsync(string employerId, int jobId, bool? hasAnswer, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("Fetching questions for EmployerId: {EmployerId}, JobId: {JobId}, HasAnswer filter: {HasAnswer}", employerId, jobId, hasAnswer);
+
+            // Verify job ownership
+            var jobExists = await _context.Jobs
+                .AnyAsync(j => j.Id == jobId && j.EmployerId == employerId, cancellationToken);
+
+            if (!jobExists)
+            {
+                _logger.LogWarning("Job {JobId} not found or does not belong to employer {EmployerId}", jobId, employerId);
+                return Result.Failure<EmployerDashboardQuestionsResponse>(JobErrors.JobNotFound);
+            }
+
+            // Build query for questions on the specific job
+            var questionsQuery = _context.Questions
+                .Where(q => q.JobId == jobId);
+
+            // Apply hasAnswer filter if specified
+            if (hasAnswer.HasValue)
+            {
+                if (hasAnswer.Value)
+                {
+                    // Questions with answers (not deleted)
+                    questionsQuery = questionsQuery.Where(q => q.Answer != null && q.Answer.IsDeleted == false);
+                }
+                else
+                {
+                    // Questions without answers (or with deleted answers)
+                    questionsQuery = questionsQuery.Where(q => q.Answer == null || q.Answer.IsDeleted == true);
+                }
+            }
+
+            // Get questions with worker and answer details
+            var questions = await questionsQuery
+                .OrderByDescending(q => q.CreatedAt)
+                .Select(q => new EmployerDashboardQuestionItemResponse
+                {
+                    Worker = new WorkerDashboardSummaryResponse
+                    {
+                        Id = q.Worker!.Id,
+                        Name = q.Worker.FirstName + " " + q.Worker.LastName,
+                        ImageUrl = q.Worker.ImageProfile
+                    },
+                    Question = new QuestionDashboardItemResponse
+                    {
+                        Id = q.Id,
+                        Title = q.QuestionText,
+                        CreatedAt = q.CreatedAt,
+                        IsUpdated = q.UpdatedAt != null
+                    },
+                    Answer = q.Answer != null && !q.Answer.IsDeleted ? new AnswerDashboardItemResponse
+                    {
+                        Id = q.Answer.Id,
+                        Text = q.Answer.AnswerText,
+                        CreatedAt = q.Answer.CreatedAt,
+                        IsUpdated = q.Answer.UpdatedAt != null
+                    } : null
+                })
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+
+            var totalQuestions = questions.Count;
+
+            _logger.LogInformation("Retrieved {Count} questions for EmployerId: {EmployerId}, JobId: {JobId}, HasAnswer: {HasAnswer}", 
+                totalQuestions, employerId, jobId, hasAnswer);
+
+            var response = new EmployerDashboardQuestionsResponse
+            {
+                TotalQuestions = totalQuestions,
+                Items = questions
+            };
 
             return Result.Success(response);
         }
