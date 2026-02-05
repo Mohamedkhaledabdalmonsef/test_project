@@ -146,5 +146,59 @@ namespace HireMe.Controllers
 
             return result.IsSuccess ? Ok() : BadRequest(result.Error);
         }
+
+        /// <summary>
+        /// Get all received feedbacks
+        /// </summary>
+        /// <param name="cancellationToken">Cancellation token</param>
+        /// <returns>List of received feedbacks with sender information</returns>
+        /// <remarks>
+        /// Returns all visible feedbacks that the current user has received from others.
+        /// Feedbacks are ordered by creation date (newest first) and only include visible feedbacks (IsVisible = true).
+        /// 
+        /// **Response Structure:**
+        /// 
+        /// Each feedback object contains:
+        /// - **Id** (int): Unique identifier of the feedback
+        /// - **JobConnectionId** (int): The job connection this feedback is related to
+        /// - **Rating** (int): Rating value from 1 to 5 stars
+        /// - **Message** (string?): Optional feedback message/comment
+        /// - **CreatedAt** (DateTime): When the feedback was created
+        /// - **FromUser** (object): Information about the person who gave the feedback
+        ///   - **Id** (string): User ID of the feedback sender
+        ///   - **Name** (string): Full name of the feedback sender (FirstName + LastName)
+        ///   - **ImageUrl** (string?): Profile image URL of the feedback sender
+        /// 
+        /// **Example Response:**
+        /// ```json
+        /// [
+        ///   {
+        ///     "id": 1,
+        ///     "jobConnectionId": 5,
+        ///     "rating": 5,
+        ///     "message": "Great professional to work with!",
+        ///     "createdAt": "2026-02-05T10:30:00Z",
+        ///     "fromUser": {
+        ///       "id": "user123",
+        ///       "name": "John Doe",
+        ///       "imageUrl": "https://example.com/profiles/john.jpg"
+        ///     }
+        ///   }
+        /// ]
+        /// ```
+        /// </remarks>
+        /// <response code="200">Returns the list of received feedbacks with sender details</response>
+        /// <response code="401">User is not authenticated</response>
+        [HttpGet("me/feedbacks/received")]
+        [ProducesResponseType(typeof(List<ReceivedFeedbackResponse>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> GetReceivedFeedbacks(CancellationToken cancellationToken)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+            var result = await _feedbackService.GetReceivedFeedbacksAsync(userId, cancellationToken);
+
+            return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        }
     }
 }

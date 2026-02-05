@@ -14,6 +14,7 @@ namespace HireMe.Services
         Task<Result<FeedbackResponse>> GetMyFeedbackAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default);
         Task<Result> UpdateFeedbackAsync(string userId, UpdateFeedbackRequest request, CancellationToken cancellationToken = default);
         Task<Result> DeleteFeedbackAsync(string userId, int jobConnectionId, CancellationToken cancellationToken = default);
+        Task<Result<List<ReceivedFeedbackResponse>>> GetReceivedFeedbacksAsync(string userId, CancellationToken cancellationToken = default);
     }
 
     public class FeedbackService : IFeedbackService
@@ -209,7 +210,33 @@ namespace HireMe.Services
 
             _logger.LogInformation("Feedback {FeedbackId} deleted successfully for JobConnection {JobConnectionId}", feedback.Id, jobConnectionId);
             return Result.Success();
-        }    
-        
+        }
+
+        public async Task<Result<List<ReceivedFeedbackResponse>>> GetReceivedFeedbacksAsync(string userId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("Retrieving received feedbacks for user {UserId}", userId);
+
+            // Get all visible feedbacks received by the user
+            var receivedFeedbacks = await _context.Feedbacks
+                .Include(f => f.FromUser)
+                .Where(f => f.ToUserId == userId && f.IsVisible)
+                .OrderByDescending(f => f.CreatedAt)
+                .Select(f => new ReceivedFeedbackResponse(
+                    f.Id,
+                    f.JobConnectionId,
+                    f.Rating,
+                    f.Message,
+                    f.CreatedAt,
+                    new FromUserInfo(
+                        f.FromUser!.Id,
+                        f.FromUser.FirstName + " " + f.FromUser.LastName,
+                        f.FromUser.ImageProfile
+                    )
+                ))
+                .ToListAsync(cancellationToken);
+
+            _logger.LogInformation("Retrieved {Count} received feedbacks for user {UserId}", receivedFeedbacks.Count, userId);
+            return Result.Success(receivedFeedbacks);
+        }
     }
 }
