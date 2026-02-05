@@ -68,7 +68,7 @@ namespace HireMe.Controllers
         /// <response code="200">Returns the feedback details</response>
         /// <response code="400">Invalid request or business rule violation</response>
         /// <response code="401">User is not authenticated</response>
-        [HttpGet("me/feedbacks")]
+        [HttpGet("/me/feedbacks")]
         [ProducesResponseType(typeof(FeedbackResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -82,9 +82,10 @@ namespace HireMe.Controllers
         }
 
         /// <summary>
-        /// Update my feedback for a specific job connection
+        /// Update my feedback
         /// </summary>
-        /// <param name="request">Updated feedback details including job connection ID, rating (1-5), and optional message</param>
+        /// <param name="id">The feedback ID</param>
+        /// <param name="request">Updated feedback details including rating (1-5) and optional message</param>
         /// <param name="cancellationToken">Cancellation token</param>
         /// <returns>Success or error result</returns>
         /// <remarks>
@@ -95,30 +96,30 @@ namespace HireMe.Controllers
         /// - Can only update before the interaction end date
         /// 
         /// **Possible Errors:**
-        /// - **Feedback.NotFound** (Code: Feedback.NotFound): Feedback not found for this job connection.
+        /// - **Feedback.NotFound** (Code: Feedback.NotFound): Feedback not found or not owned by you.
         /// - **Feedback.AlreadyVisible** (Code: Feedback.AlreadyVisible): Cannot modify feedback that is already visible.
         /// - **Feedback.InteractionPeriodEnded** (Code: Feedback.InteractionPeriodEnded): Cannot update feedback after the interaction end date.
         /// </remarks>
         /// <response code="200">Feedback updated successfully</response>
         /// <response code="400">Invalid request or business rule violation</response>
         /// <response code="401">User is not authenticated</response>
-        [HttpPut("me/feedbacks")]
+        [HttpPut("/me/feedbacks/{id}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> UpdateMyFeedback([FromBody] UpdateFeedbackRequest request, CancellationToken cancellationToken)
+        public async Task<IActionResult> UpdateMyFeedback([FromRoute] int id, [FromBody] UpdateFeedbackRequest request, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-            var result = await _feedbackService.UpdateFeedbackAsync(userId, request, cancellationToken);
+            var result = await _feedbackService.UpdateFeedbackAsync(userId, id, request, cancellationToken);
 
             return result.IsSuccess ? Ok() : BadRequest(result.Error);
         }
 
         /// <summary>
-        /// Delete my feedback for a specific job connection
+        /// Delete my feedback
         /// </summary>
-        /// <param name="jobConnectionId">The job connection ID</param>
+        /// <param name="id">The feedback ID</param>
         /// <param name="cancellationToken">Cancellation token</param>
         /// <returns>Success or error result</returns>
         /// <remarks>
@@ -127,22 +128,22 @@ namespace HireMe.Controllers
         /// - Can only delete before the interaction end date
         /// 
         /// **Possible Errors:**
-        /// - **Feedback.NotFound** (Code: Feedback.NotFound): Feedback not found for this job connection.
+        /// - **Feedback.NotFound** (Code: Feedback.NotFound): Feedback not found or not owned by you.
         /// - **Feedback.AlreadyVisible** (Code: Feedback.AlreadyVisible): Cannot delete feedback that is already visible.
         /// - **Feedback.InteractionPeriodEnded** (Code: Feedback.InteractionPeriodEnded): Cannot delete feedback after the interaction end date.
         /// </remarks>
         /// <response code="200">Feedback deleted successfully</response>
         /// <response code="400">Invalid request or business rule violation</response>
         /// <response code="401">User is not authenticated</response>
-        [HttpDelete("me/feedbacks")]
+        [HttpDelete("/me/feedbacks/{id}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> DeleteMyFeedback([FromQuery] int jobConnectionId, CancellationToken cancellationToken)
+        public async Task<IActionResult> DeleteMyFeedback([FromRoute] int id, CancellationToken cancellationToken)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-            var result = await _feedbackService.DeleteFeedbackAsync(userId, jobConnectionId, cancellationToken);
+            var result = await _feedbackService.DeleteFeedbackAsync(userId, id, cancellationToken);
 
             return result.IsSuccess ? Ok() : BadRequest(result.Error);
         }
