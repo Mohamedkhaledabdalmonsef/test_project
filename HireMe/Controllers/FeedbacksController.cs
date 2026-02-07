@@ -103,7 +103,7 @@ namespace HireMe.Controllers
         /// <response code="200">Feedback updated successfully</response>
         /// <response code="400">Invalid request or business rule violation</response>
         /// <response code="401">User is not authenticated</response>
-        [HttpPut("/me/feedbacks/{id}")]
+        [HttpPut("{id}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -135,7 +135,7 @@ namespace HireMe.Controllers
         /// <response code="200">Feedback deleted successfully</response>
         /// <response code="400">Invalid request or business rule violation</response>
         /// <response code="401">User is not authenticated</response>
-        [HttpDelete("/me/feedbacks/{id}")]
+        [HttpDelete("{id}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -190,7 +190,7 @@ namespace HireMe.Controllers
         /// </remarks>
         /// <response code="200">Returns the list of received feedbacks with sender details</response>
         /// <response code="401">User is not authenticated</response>
-        [HttpGet("me/feedbacks/received")]
+        [HttpGet("/me/feedbacks/received")]
         [ProducesResponseType(typeof(List<ReceivedFeedbackResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetReceivedFeedbacks(CancellationToken cancellationToken)
