@@ -55,7 +55,8 @@ namespace HireMe.Migrations
                     b.HasIndex("EmployerId");
 
                     b.HasIndex("QuestionId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Answers");
                 });
@@ -243,7 +244,8 @@ namespace HireMe.Migrations
 
                     b.HasIndex("JobConnectionId", "FromUserId")
                         .IsUnique()
-                        .HasDatabaseName("IX_Feedback_JobConnection_FromUser_Unique");
+                        .HasDatabaseName("IX_Feedback_JobConnection_FromUser_Unique")
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Feedbacks");
                 });

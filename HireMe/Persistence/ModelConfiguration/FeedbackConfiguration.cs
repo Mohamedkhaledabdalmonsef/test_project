@@ -45,9 +45,11 @@ namespace HireMe.Persistence.Configurations
             builder.HasIndex(f => f.IsVisible);
 
             // Unique constraint: One feedback per user per connection
+            // Filtered to only apply to non-deleted records to support soft delete
             builder.HasIndex(f => new { f.JobConnectionId, f.FromUserId })
                 .IsUnique()
-                .HasDatabaseName("IX_Feedback_JobConnection_FromUser_Unique");
+                .HasDatabaseName("IX_Feedback_JobConnection_FromUser_Unique")
+                .HasFilter("[IsDeleted] = 0");
         }
     }
 }
