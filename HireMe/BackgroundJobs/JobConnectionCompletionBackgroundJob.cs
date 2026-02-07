@@ -14,14 +14,17 @@ namespace HireMe.BackgroundJobs
     {
         private readonly AppDbContext _context;
         private readonly ILogger<JobConnectionCompletionBackgroundJob> _logger;
+        private readonly HireMe.Services.INotificationService _notificationService;
 
-        public JobConnectionCompletionBackgroundJob(AppDbContext context, ILogger<JobConnectionCompletionBackgroundJob> logger)
+        public JobConnectionCompletionBackgroundJob(
+            AppDbContext context, 
+            ILogger<JobConnectionCompletionBackgroundJob> logger,
+            HireMe.Services.INotificationService notificationService)
         {
             _context = context;
             _logger = logger;
+            _notificationService = notificationService;
         }
-
-        // TODO: send notification to users about feedback visibility and rating updates
 
         public async Task ProcessJobConnectionCompletionAsync(int jobConnectionId)
         {
@@ -78,12 +81,31 @@ namespace HireMe.BackgroundJobs
 
                     // Calculate and update ratings for users who received feedback
                     await UpdateUserRatingsAsync(feedbacks);
+                    
+                    // Send notifications only to users who actually RECEIVED feedback
+                    foreach (var feedback in feedbacks)
+                    {
+                        await _notificationService.SendNotificationAsync(
+                            feedback.ToUserId,
+                            NotificationType.FeedbackReady,
+                            "لديك تقييم جديد من وظيفتك المكتملة",
+                            "لقد تلقيت تقييمًا من وظيفتك المكتملة. تحقق من ملفك الشخصي لرؤية تقييمك الجديد!",
+                            jobConnectionId,
+                            new Dictionary<string, string> 
+                            { 
+                                { "jobConnectionId", jobConnectionId.ToString() },
+                                { "feedbackId", feedback.Id.ToString() }
+                            });
+                        
+                        _logger.LogInformation("Sent feedback notification to user {UserId} for JobConnection {JobConnectionId}", 
+                            feedback.ToUserId, jobConnectionId);
+                    }
 
                     _logger.LogInformation("All feedbacks for JobConnection {JobConnectionId} are now visible and ratings have been updated", jobConnectionId);
                 }
                 else
                 {
-                    _logger.LogInformation("No feedbacks found for JobConnection {JobConnectionId}", jobConnectionId);
+                    _logger.LogInformation("No feedbacks submitted for JobConnection {JobConnectionId}. Job completed without feedback.", jobConnectionId);
                 }
 
                 await _context.SaveChangesAsync();

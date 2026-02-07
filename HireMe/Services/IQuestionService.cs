@@ -21,14 +21,19 @@ namespace HireMe.Services
     {
         private readonly AppDbContext _context;
         private readonly ILogger<QuestionService> _logger;
+        private readonly INotificationService _notificationService;
 
-        public QuestionService(AppDbContext context, ILogger<QuestionService> logger)
+        public QuestionService(
+            AppDbContext context, 
+            ILogger<QuestionService> logger,
+            INotificationService notificationService)
         {
             _context = context;
             _logger = logger;
+            _notificationService = notificationService;
         }
 
-        // TODO : send notification to employer when a new question is added
+        // (Done) TODO : send notification to employer when a new question is added
 
         public async Task<Result<Question>> AddQuestionAsync(string WorkerId, AddQuestionRequest request, CancellationToken cancellationToken = default)
         {
@@ -36,7 +41,7 @@ namespace HireMe.Services
 
             var job = await _context.Jobs
                 .Where(j => j.Id == request.JobId)
-                .Select(j => new { j.Id, j.Status })
+                .Select(j => new { j.Id, j.Status,j.EmployerId, j.JobTitle })
                 .FirstOrDefaultAsync(cancellationToken);
                 
             if (job is null)
@@ -62,6 +67,23 @@ namespace HireMe.Services
             await _context.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Question created successfully with ID: {QuestionId}", question.Id);
+            
+            
+            if (job != null)
+            {
+                await _notificationService.SendNotificationAsync(
+                    job.EmployerId,
+                    NotificationType.NewQuestion,
+                    "سؤال جديد حول وظيفتك",
+                    $"شخص ما طرح سؤالاً حول وظيفتك: {job.JobTitle}",
+                    question.Id,
+                    new Dictionary<string, string> 
+                    { 
+                        { "jobId", request.JobId.ToString() },
+                        { "questionId", question.Id.ToString() },
+                    });
+            }
+            
             return Result.Success(question);
         }
 

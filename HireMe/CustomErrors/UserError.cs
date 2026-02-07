@@ -26,5 +26,7 @@ namespace HireMe.CustomErrors
         public static Error PasswordAlreadySet = new("User.PasswordAlreadySet", "This account already has a password. Please use the change password option instead.");
 
         public static Error RegisterFailed = new Error("User.RegisterFailed", "Registration failed. Please try again later.");
+        
+        public static Error UserNotFound = new Error("User.UserNotFound", "User not found.");
     }
 }

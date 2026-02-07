@@ -106,6 +106,10 @@ namespace HireMe
             builder.Services.AddScoped<IWorkerDashboardService, WorkerDashboardService>();
             builder.Services.AddScoped<IFeedbackService, FeedbackService>();
             builder.Services.AddScoped<IMessageService, MessageService>();
+            
+            // Notification Services
+            builder.Services.AddSingleton<IPresenceService, PresenceService>();
+            builder.Services.AddScoped<INotificationService, NotificationService>();
 
             // Configure Telegram Settings
             builder.Services.Configure<TelegramSettings>(builder.Configuration.GetSection("TelegramSettings"));
@@ -160,7 +164,8 @@ namespace HireMe
                     {
                         var accessToken = context.Request.Query["access_token"];
                         var path = context.HttpContext.Request.Path;
-                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/chathub"))
+                        if (!string.IsNullOrEmpty(accessToken) && 
+                            (path.StartsWithSegments("/chathub") || path.StartsWithSegments("/realtimehub")))
                         {
                             context.Token = accessToken;
                         }
@@ -295,6 +300,7 @@ namespace HireMe
             app.UseStaticFiles();
 
             app.MapHub<ChatHub>("/chathub");
+            app.MapHub<RealtimeHub>("/realtimehub");
 
             app.Run();
         }

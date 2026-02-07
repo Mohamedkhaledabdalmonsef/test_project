@@ -17,14 +17,19 @@ namespace HireMe.Services
     {
         private readonly AppDbContext _context;
         private readonly ILogger<JobConnectionService> _logger;
+        private readonly INotificationService _notificationService;
 
-        public JobConnectionService(AppDbContext context, ILogger<JobConnectionService> logger)
+        public JobConnectionService(
+            AppDbContext context, 
+            ILogger<JobConnectionService> logger,
+            INotificationService notificationService)
         {
             _context = context;
             _logger = logger;
+            _notificationService = notificationService;
         }
         
-        // TODO : send notification to another user when a job connection is cancelled and tell him that can report if necessary and write a feedback about the other party
+        // (Done) TODO : send notification to another user when a job connection is cancelled and tell him that can report if necessary and write a feedback about the other party
         public async Task<Result> CancelJobConnectionAsync(string userId, int jobConnectionId, IEnumerable<string> userRoles, CancellationToken cancellationToken = default)
         {
             // Determine UserType from roles
@@ -87,6 +92,22 @@ namespace HireMe.Services
 
             _logger.LogInformation("Successfully cancelled job connection {JobConnectionId} by {UserType}. Job {JobId} status updated to Cancelled.", 
                 jobConnectionId, userType, jobConnection.JobId);
+            
+            // Send notification to the other party
+            var recipientId = userType == UserType.Worker ? jobConnection.EmployerId : jobConnection.WorkerId;
+            var cancellerRole = userType == UserType.Worker ? "عامل" : "صاحب العمل";
+            
+             await _notificationService.SendNotificationAsync(
+                recipientId,
+                NotificationType.JobConnectionCancelled,
+                "تم إلغاء الاتصال الوظيفي",
+                $"قام {cancellerRole} بإلغاء الاتصال الوظيفي. يمكنك تقديم تقرير عن تجربتك.",
+                jobConnectionId,
+                new Dictionary<string, string> 
+                { 
+                    { "jobConnectionId", jobConnectionId.ToString() },
+                    { "jobId", jobConnection.JobId.ToString() }
+                });
 
             return Result.Success();
         }

@@ -14,6 +14,10 @@ namespace HireMe.Models
         public int TotalRatingsCount { get; set; } = 0;
         public double AverageRating { get; set; } = 0.0;
 
+        // Push Notification Token (for future FCM implementation)
+        public string? FcmToken { get; set; }
+
         public List<RefreshToken> RefreshTokens { get; set; } = [];
+        public List<Notification> Notifications { get; set; } = [];
     }
 }

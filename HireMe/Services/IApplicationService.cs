@@ -27,21 +27,26 @@ namespace HireMe.Services
     {
         private readonly AppDbContext _context;
         private readonly ILogger<ApplicationService> _logger;
+        private readonly INotificationService _notificationService;
 
-        public ApplicationService(AppDbContext context, ILogger<ApplicationService> logger)
+        public ApplicationService(
+            AppDbContext context, 
+            ILogger<ApplicationService> logger,
+            INotificationService notificationService)
         {
             _context = context;
             _logger = logger;
+            _notificationService = notificationService;
         }
         
-        // TODO : send notification to employer that new application on job is created
+        // (Done) TODO : send notification to employer that new application on job is created
         public async Task<Result<Application>> AddApplicationAsync(string workerId, AddApplicationRequest request, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Starting application creation process for user {WorkerId} on job {JobId}", workerId, request.JobId);
 
             var job = await _context.Jobs
                 .Where(j => j.Id == request.JobId)
-                .Select(j => new { j.Id, j.Status })
+                .Select(j => new { j.Id, j.Status, j.EmployerId, j.JobTitle })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (job is null)
@@ -89,6 +94,23 @@ namespace HireMe.Services
             await _context.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Application created successfully with ID: {ApplicationId} for job {JobId}", application.Id, request.JobId);
+            
+            // Send notification to employer           
+            if (job != null)
+            {
+                await _notificationService.SendNotificationAsync(
+                    job.EmployerId,
+                    NotificationType.NewApplication,
+                    "طلب جديد على وظيفتك",
+                    $"لقد تلقيت طلبًا جديدًا على وظيفتك: {job.JobTitle}",
+                    application.Id,
+                    new Dictionary<string, string> 
+                    { 
+                        { "jobId", request.JobId.ToString() },
+                        { "applicationId", application.Id.ToString() }
+                    });
+            }
+            
             return Result.Success(application);
         }
 
@@ -126,7 +148,7 @@ namespace HireMe.Services
             return Result.Success();
         }
 
-        // TODO : send notification to worket that application on job is accepted
+        // (Done) TODO : send notification to worker that application on job is accepted
         // (Done) TODO : Add Background jobs when create JobConnection to complete it if not canceld afetr 10 day
         public async Task<Result> AcceptApplicationAsync(string employerId, int applicationId, CancellationToken cancellationToken = default)
         {
@@ -209,10 +231,25 @@ namespace HireMe.Services
 
             _logger.LogInformation("Application {ApplicationId} accepted successfully by employer {EmployerId}. JobConnection {JobConnectionId} created. Background jobs enqueued.", 
                 applicationId, employerId, jobConnection.Id);
+            
+            // Send notification to worker
+            await _notificationService.SendNotificationAsync(
+                application.WorkerId,
+                NotificationType.ApplicationAccepted,
+                "مبروك! تم قبول طلبك",
+                $"تم قبول طلبك على وظيفة {application.Job.JobTitle}!",
+                applicationId,
+                new Dictionary<string, string> 
+                { 
+                    { "jobId", application.JobId.ToString() },
+                    { "applicationId", applicationId.ToString() },
+                    { "jobConnectionId", jobConnection.Id.ToString() }
+                });
+            
             return Result.Success();
         }
         
-        // TODO : send notification to worker that application on job is rejected
+        // (Done) TODO : send notification to worker that application on job is rejected
         public async Task<Result> RejectApplicationAsync(string employerId, int applicationId, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Starting application rejection process for application {ApplicationId} by employer {EmployerId}", applicationId, employerId);
@@ -248,6 +285,19 @@ namespace HireMe.Services
             await _context.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Application {ApplicationId} rejected successfully by employer {EmployerId}", applicationId, employerId);
+            
+            // Send notification to worker
+            await _notificationService.SendNotificationAsync(
+                application.WorkerId,
+                NotificationType.ApplicationRejected,
+                "للأسف، تم رفض طلبك",
+                $"تم رفض طلبك على وظيفة {application.Job.JobTitle} هذه المرة.",
+                applicationId,
+                new Dictionary<string, string> 
+                { 
+                    { "jobId", application.JobId.ToString() },
+                    { "applicationId", applicationId.ToString() }
+                });
             return Result.Success();
         }
 

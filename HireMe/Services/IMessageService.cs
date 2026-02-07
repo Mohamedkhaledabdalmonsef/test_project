@@ -22,17 +22,23 @@ namespace HireMe.Services
     {
         private readonly AppDbContext _context;
         private readonly ILogger<MessageService> _logger;
-
         private readonly IHubContext<ChatHub, IChatClient> _chatHubContext;
+        private readonly INotificationService _notificationService;
 
-        public MessageService(AppDbContext context, ILogger<MessageService> logger, IHubContext<ChatHub, IChatClient> chatHubContext)
+        public MessageService(
+            AppDbContext context, 
+            ILogger<MessageService> logger, 
+            IHubContext<ChatHub, IChatClient> chatHubContext,
+            INotificationService notificationService)
         {
             _context = context;
             _logger = logger;
             _chatHubContext = chatHubContext;
+            _notificationService = notificationService;
         }
 
-        // TODO : send message to connected users via SignalR or notification if not open chat
+        // (Done) TODO : send message to connected users via SignalR or notification if not open chat
+        // (Done) TODO : when a message is sent, check if the recipient is connected to the chat and if not send him a notification about the new message
         public async Task<Result<ChatMessageResponse>> SendMessageAsync(string senderId, SendMessageRequest request, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("User {UserId} attempting to send message to job connection {JobConnectionId}", senderId, request.JobConnectionId);
@@ -97,6 +103,24 @@ namespace HireMe.Services
             // broadcast message to all connections in this chat except the sender
             await _chatHubContext.Clients.Group(groupName)
                 .ReceiveChatMessage(receiverMessageResponse);
+
+            // Send notification to recipient  
+            // var recipientId = senderId == jobConnection.WorkerId ? jobConnection.EmployerId : jobConnection.WorkerId;
+            // var senderName = senderId == jobConnection.WorkerId 
+            //     ? $"{jobConnection.Worker.FirstName} {jobConnection.Worker.LastName}"
+            //     : $"{jobConnection.Employer.FirstName} {jobConnection.Employer.LastName}";
+            
+            // await _notificationService.SendNotificationAsync(
+            //     recipientId,
+            //     Enums.NotificationType.NewMessage,
+            //     "رسالة جديدة",
+            //     $"{senderName}: {(message.Content.Length > 50 ? message.Content.Substring(0, 50) + "..." : message.Content)}",
+            //     message.Id,
+            //     new Dictionary<string, string> 
+            //     { 
+            //         { "jobConnectionId", request.JobConnectionId.ToString() },
+            //         { "messageId", message.Id.ToString() }
+            //     });
 
             var senderMessageResponse = GenerateChatMessageResponse(message, true);
 

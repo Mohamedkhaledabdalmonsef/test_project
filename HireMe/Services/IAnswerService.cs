@@ -2,6 +2,7 @@ using HireMe.Contracts.Answer.Requests;
 using HireMe.Contracts.Answer.Responses;
 using HireMe.CustomErrors;
 using HireMe.CustomResult;
+using HireMe.Enums;
 using HireMe.Models;
 using HireMe.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -20,15 +21,20 @@ namespace HireMe.Services
     {
         private readonly AppDbContext _context;
         private readonly ILogger<AnswerService> _logger;
+        private readonly INotificationService _notificationService;
 
-        public AnswerService(AppDbContext context, ILogger<AnswerService> logger)
+        public AnswerService(
+            AppDbContext context, 
+            ILogger<AnswerService> logger,
+            INotificationService notificationService)
         {
             _context = context;
             _logger = logger;
+            _notificationService = notificationService;
         }
 
 
-        // TODO : send notification to worker when their question is answered
+        // (Done) TODO : send notification to worker when their question is answered
         public async Task<Result<Answer>> AddAnswerAsync(string employerId, AddAnswerRequest request, CancellationToken cancellationToken = default)
         {
             _logger.LogInformation("Starting answer creation process for user {EmployerId} on question {QuestionId}", employerId, request.QuestionId);
@@ -74,6 +80,21 @@ namespace HireMe.Services
             await _context.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Answer created successfully with ID: {AnswerId} for question {QuestionId}", answer.Id, request.QuestionId);
+            
+            // Send notification to worker who asked the question
+            await _notificationService.SendNotificationAsync(
+                question.WorkerId,
+                NotificationType.QuestionAnswered,
+                "تمت الإجابة على سؤالك",
+                $"لقد أجاب صاحب العمل على سؤالك حول وظيفة: {question.Job.JobTitle}",
+                answer.Id,
+                new Dictionary<string, string> 
+                { 
+                    { "jobId", question.JobId.ToString() },
+                    { "questionId", question.Id.ToString() },
+                    { "answerId", answer.Id.ToString() }
+                });
+            
             return Result.Success(answer);
         }
 

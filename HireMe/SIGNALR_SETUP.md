@@ -1,10 +1,171 @@
-# SignalR Real-Time Chat - Connection Guide
+# SignalR Real-Time Communication - Connection Guide
 
 ## ✅ Implementation Complete
 
-Your SignalR chat is now configured and ready to send messages in real-time.
+Your SignalR system is now configured with two hubs:
+1. **ChatHub** (`/chathub`) - Real-time chat messaging
+2. **RealtimeHub** (`/realtimehub`) - Real-time notifications
 
-## What Was Implemented
+---
+
+## 🔔 RealtimeHub - Notification System
+
+### Overview
+The RealtimeHub provides real-time push notifications for important events:
+- New messages (when not in chat)
+- Application status changes (accepted/rejected)
+- New questions on your jobs
+- Question answers
+- Job connection cancellations
+- Feedback availability
+
+### How It Works
+1. **Online Users**: Receive instant notifications via SignalR
+2. **Offline Users**: System stores notifications in database + sends FCM push (when implemented)
+3. **User Presence**: Automatically tracks online/offline status based on connection
+
+### Connection Example (JavaScript)
+
+```javascript
+import * as signalR from "@microsoft/signalr";
+
+const token = "YOUR_JWT_TOKEN_HERE";
+
+// Create notification connection
+const notificationConnection = new signalR.HubConnectionBuilder()
+    .withUrl("https://yourapi.com/realtimehub?access_token=" + token)
+    .withAutomaticReconnect()
+    .build();
+
+// Listen for notifications
+notificationConnection.on("ReceiveNotification", (notification) => {
+    console.log("🔔 New notification:", notification);
+    // notification structure:
+    // {
+    //   id: 123,
+    //   type: 1,  // NotificationType enum value
+    //   title: "Application Accepted",
+    //   body: "Your application for Web Developer has been accepted!",
+    //   data: "{\"jobId\":\"5\",\"applicationId\":\"42\"}",  // JSON string
+    //   relatedEntityId: 42,
+    //   isRead: false,
+    //   createdAt: "2026-02-07T10:30:00Z"
+    // }
+    
+    // Show notification in UI
+    showNotificationToast(notification);
+    updateNotificationBadge();
+});
+
+// Start connection
+notificationConnection.start()
+    .then(() => {
+        console.log("✅ Connected to RealtimeHub!");
+        // Optional: Check online status
+        notificationConnection.invoke("GetOnlineStatus").then(isOnline => {
+            console.log("Am I online?", isOnline);
+        });
+    })
+    .catch(err => console.error("Connection failed:", err));
+```
+
+### Notification Types
+
+| Type | Value | Description |
+|------|-------|-------------|
+| NewMessage | 1 | New chat message received |
+| NewApplication | 2 | Worker applied to your job |
+| ApplicationAccepted | 3 | Your application was accepted |
+| ApplicationRejected | 4 | Your application was not accepted |
+| NewQuestion | 5 | Someone asked about your job |
+| QuestionAnswered | 6 | Employer answered your question |
+| JobConnectionCancelled | 7 | Job connection was cancelled |
+| FeedbackReady | 8 | Feedback is now visible |
+
+### Notification API Endpoints
+
+```javascript
+// Get notification history (paginated)
+GET /Notifications?pageNumber=1&pageSize=20
+
+// Mark single notification as read
+POST /Notifications/{id}/read
+
+// Mark all notifications as read
+POST /Notifications/read-all
+
+// Get unread count (for badges)
+GET /Notifications/unread-count
+
+// Register device token for push notifications (future FCM)
+POST /Notifications/register-device
+Body: { "fcmToken": "device_token_here" }
+```
+
+### Android Example (Kotlin)
+
+```kotlin
+val token = "YOUR_JWT_TOKEN"
+val notificationHub = HubConnectionBuilder
+    .create("https://yourapi.com/realtimehub?access_token=$token")
+    .build()
+
+// Listen for notifications
+notificationHub.on("ReceiveNotification", { notification ->
+    runOnUiThread {
+        showNotification(notification.title, notification.body)
+        updateBadgeCount()
+    }
+}, NotificationResponse::class.java)
+
+notificationHub.start().blockingAwait()
+```
+
+### iOS Example (Swift)
+
+```swift
+let token = "YOUR_JWT_TOKEN"
+let notificationHub = HubConnectionBuilder(
+    url: URL(string: "https://yourapi.com/realtimehub?access_token=\(token)")!
+).build()
+
+notificationHub.on(method: "ReceiveNotification") { (notification: NotificationResponse) in
+    DispatchQueue.main.async {
+        self.showNotification(notification.title, notification.body)
+        self.updateBadge()
+    }
+}
+
+notificationHub.start()
+```
+
+### Best Practices
+
+1. **Connection Management**: 
+   - Connect to RealtimeHub on app startup (not just chat screen)
+   - Keep connection alive while app is in foreground
+   - Gracefully disconnect on logout
+
+2. **Notification Handling**:
+   - Parse the `data` JSON field for context-specific actions
+   - Use `relatedEntityId` to navigate to relevant screens
+   - Update notification badge counter on receive
+
+3. **Offline Strategy**:
+   - When user reconnects, fetch missed notifications via GET /Notifications
+   - Compare last received notification ID to detect gaps
+
+4. **FCM Integration (Future)**:
+   - Register device token via POST /Notifications/register-device
+   - Handle FCM when app is in background/closed
+   - Use RealtimeHub when app is in foreground
+
+---
+
+## 💬 ChatHub - Real-Time Messaging
+
+### Overview
+The ChatHub handles real-time chat messages between workers and employers in active job connections.
 
 ### 1. **CustomUserIdProvider** (`HireMe/Hubs/CustomUserIdProvider.cs`)
 - Maps JWT `NameIdentifier` claim to SignalR User ID
