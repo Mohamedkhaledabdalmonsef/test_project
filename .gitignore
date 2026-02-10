@@ -95,3 +95,9 @@ ServiceFabricBackup/
 # Operating System Files
 .DS_Store
 Thumbs.db
+
+# Firebase credentials (sensitive)
+HireMe/Firebase/*.json
+
+# Application logs
+HireMe/logsFile/
