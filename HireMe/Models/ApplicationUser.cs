@@ -7,7 +7,7 @@ namespace HireMe.Models
     {
         public string FirstName { get; set; } = string.Empty;
         public string LastName { get; set; } = string.Empty;
-        public string? ImageProfile { get; set; } = string.Empty;
+        public string? ImageProfile { get; set; }
 
         // Feedback Rating Fields
         public int TotalRatingSum { get; set; } = 0;
