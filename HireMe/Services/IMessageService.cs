@@ -24,17 +24,20 @@ namespace HireMe.Services
         private readonly ILogger<MessageService> _logger;
         private readonly IHubContext<ChatHub, IChatClient> _chatHubContext;
         private readonly INotificationService _notificationService;
+        private readonly IChatPresenceService _chatPresenceService;
 
         public MessageService(
             AppDbContext context, 
             ILogger<MessageService> logger, 
             IHubContext<ChatHub, IChatClient> chatHubContext,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IChatPresenceService chatPresenceService)
         {
             _context = context;
             _logger = logger;
             _chatHubContext = chatHubContext;
             _notificationService = notificationService;
+            _chatPresenceService = chatPresenceService;
         }
 
         // (Done) TODO : send message to connected users via SignalR or notification if not open chat
@@ -101,26 +104,43 @@ namespace HireMe.Services
 
             string groupName = $"Chat_{request.JobConnectionId}";
             // broadcast message to all connections in this chat except the sender
+
             await _chatHubContext.Clients.Group(groupName)
                 .ReceiveChatMessage(receiverMessageResponse);
 
-            // Send notification to recipient  
-            // var recipientId = senderId == jobConnection.WorkerId ? jobConnection.EmployerId : jobConnection.WorkerId;
-            // var senderName = senderId == jobConnection.WorkerId 
-            //     ? $"{jobConnection.Worker.FirstName} {jobConnection.Worker.LastName}"
-            //     : $"{jobConnection.Employer.FirstName} {jobConnection.Employer.LastName}";
+            // Send notification to recipient if they are not actively viewing this chat
+            var recipientId = senderId == jobConnection.WorkerId ? jobConnection.EmployerId : jobConnection.WorkerId;
             
-            // await _notificationService.SendNotificationAsync(
-            //     recipientId,
-            //     Enums.NotificationType.NewMessage,
-            //     "رسالة جديدة",
-            //     $"{senderName}: {(message.Content.Length > 50 ? message.Content.Substring(0, 50) + "..." : message.Content)}",
-            //     message.Id,
-            //     new Dictionary<string, string> 
-            //     { 
-            //         { "jobConnectionId", request.JobConnectionId.ToString() },
-            //         { "messageId", message.Id.ToString() }
-            //     });
+            // Check if recipient is currently in this chat room
+            var isRecipientInChat = _chatPresenceService.IsUserInChatRoom(recipientId, request.JobConnectionId);
+            
+            if (!isRecipientInChat)
+            {
+                // Recipient is not viewing this chat, send FCM notification
+                var senderName = senderId == jobConnection.WorkerId 
+                    ? $"{jobConnection.Worker?.FirstName} {jobConnection.Worker?.LastName}"
+                    : $"{jobConnection.Employer?.FirstName} {jobConnection.Employer?.LastName}";
+                
+                _logger.LogInformation("Recipient {RecipientId} is not in chat room {JobConnectionId}, sending FCM notification", 
+                    recipientId, request.JobConnectionId);
+                
+                await _notificationService.SendNotificationAsync(
+                    recipientId,
+                    Enums.NotificationType.NewMessage,
+                    "رسالة جديدة",
+                    $"{senderName}: {(message.Content.Length > 50 ? message.Content.Substring(0, 50) + "..." : message.Content)}",
+                    message.Id,
+                    new Dictionary<string, string> 
+                    { 
+                        { "jobConnectionId", request.JobConnectionId.ToString() },
+                        { "messageId", message.Id.ToString() }
+                    });
+            }
+            else
+            {
+                _logger.LogInformation("Recipient {RecipientId} is actively viewing chat room {JobConnectionId}, skipping notification", 
+                    recipientId, request.JobConnectionId);
+            }
 
             var senderMessageResponse = GenerateChatMessageResponse(message, true);
 
@@ -151,8 +171,8 @@ namespace HireMe.Services
                     jc.Id,
                     jc.WorkerId,
                     jc.EmployerId,
-                    Worker = new {  jc.Worker.FirstName, jc.Worker.LastName, jc.Worker.ImageProfile },
-                    Employer = new { jc.Employer.FirstName, jc.Employer.LastName, jc.Employer.ImageProfile }
+                    Worker = new {  jc.Worker!.FirstName, jc.Worker.LastName, jc.Worker.ImageProfile },
+                    Employer = new { jc.Employer!.FirstName, jc.Employer.LastName, jc.Employer.ImageProfile }
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 

@@ -3,11 +3,10 @@ using HireMe.Contracts.Notification.Responses;
 using HireMe.CustomErrors;
 using HireMe.CustomResult;
 using HireMe.Enums;
-using HireMe.Hubs;
+using HireMe.Firebase;
 using HireMe.Models;
 using HireMe.Persistence;
 using Mapster;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace HireMe.Services;
@@ -39,19 +38,16 @@ public interface INotificationService
 public class NotificationService : INotificationService
 {
     private readonly AppDbContext _context;
-    private readonly IHubContext<RealtimeHub, IRealtimeClient> _realtimeHubContext;
-    private readonly IPresenceService _presenceService;
+    private readonly IFcmService _fcmService;
     private readonly ILogger<NotificationService> _logger;
 
     public NotificationService(
         AppDbContext context,
-        IHubContext<RealtimeHub, IRealtimeClient> realtimeHubContext,
-        IPresenceService presenceService,
+        IFcmService fcmService,
         ILogger<NotificationService> logger)
     {
         _context = context;
-        _realtimeHubContext = realtimeHubContext;
-        _presenceService = presenceService;
+        _fcmService = fcmService;
         _logger = logger;
     }
 
@@ -83,24 +79,9 @@ public class NotificationService : INotificationService
             await _context.Notifications.AddAsync(notification);
             await _context.SaveChangesAsync();
 
-            // Map to response
-            var notificationResponse = notification.Adapt<NotificationResponse>();
-
-            // Check if user is online
-            var isOnline = _presenceService.IsUserOnline(userId);
-
-            if (isOnline)
-            {
-                // Send via SignalR to online user
-                _logger.LogInformation("User {UserId} is online, sending notification via SignalR", userId);
-                await _realtimeHubContext.Clients.User(userId).ReceiveNotification(notificationResponse);
-            }
-            else
-            {
-                // User is offline, send via FCM (to be implemented)
-                _logger.LogInformation("User {UserId} is offline, attempting to send push notification", userId);
-                // await SendPushNotificationAsync(userId, title, body, data);
-            }
+            // Send via FCM push notification
+            _logger.LogInformation("Sending notification to user {UserId} via FCM", userId);
+            await SendPushNotificationAsync(userId, title, body, data);
 
             return Result.Success();
         }
@@ -247,7 +228,6 @@ public class NotificationService : INotificationService
     }
 
 
-    // STUB: FCM Push Notification - To be implemented later
     private async Task SendPushNotificationAsync(string userId, string title, string body, Dictionary<string, string>? data)
     {
         try
@@ -255,7 +235,7 @@ public class NotificationService : INotificationService
             // Retrieve user's FCM token
             var user = await _context.Users
                 .Where(u => u.Id == userId)
-                .Select(u => new { u.FcmToken })
+                .Select(u => new { u.Id, u.FcmToken })
                 .FirstOrDefaultAsync();
 
             if (user?.FcmToken == null)
@@ -264,31 +244,40 @@ public class NotificationService : INotificationService
                 return;
             }
 
-            // TODO: Implement FCM push notification
-            // Example implementation pattern:
-            // 1. Initialize FirebaseApp with credentials
-            // 2. Create FCM message with token, title, body, data
-            // 3. Send via FirebaseMessaging.DefaultInstance.SendAsync()
-            // 4. Handle invalid token errors (remove token if expired)
+            _logger.LogInformation("Sending FCM push notification to user {UserId}", userId);
+            
+            // Add title and body to data dictionary
+            var notificationData = data ?? new Dictionary<string, string>();
+            notificationData["title"] = title;
+            notificationData["body"] = body;
+            
+            // Send push notification via FCM
+            var success = await _fcmService.SendPushNotificationAsync(
+                user.FcmToken, 
+                title, 
+                body, 
+                notificationData);
 
-            _logger.LogInformation("FCM push notification stub called for user {UserId} (not yet implemented)", userId);
-
-            // When implementing FCM, use this pattern:
-            // var message = new Message
-            // {
-            //     Token = user.FcmToken,
-            //     Notification = new FirebaseAdmin.Messaging.Notification
-            //     {
-            //         Title = title,
-            //         Body = body
-            //     },
-            //     Data = data
-            // };
-            // await FirebaseMessaging.DefaultInstance.SendAsync(message);
+            // If token is invalid/unregistered, remove it from database
+            if (!success)
+            {
+                _logger.LogWarning("FCM token is invalid for user {UserId}, removing from database", userId);
+                var userEntity = await _context.Users.FirstOrDefaultAsync(u => u.Id == user.Id);
+                if (userEntity != null)
+                {
+                    userEntity.FcmToken = null;
+                    await _context.SaveChangesAsync();
+                    _logger.LogInformation("Removed invalid FCM token for user {UserId}", userId);
+                }
+            }
+            else
+            {
+                _logger.LogInformation("FCM push notification sent successfully to user {UserId}", userId);
+            }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in push notification stub for user {UserId}", userId);
+            _logger.LogError(ex, "Error sending FCM push notification to user {UserId}", userId);
             // Don't throw - notification was saved to DB, push is just a bonus delivery method
         }
     }
