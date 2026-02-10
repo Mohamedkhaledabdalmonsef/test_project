@@ -1,4 +1,5 @@
 using HireMe.Contracts.Feedback;
+using HireMe.Consts;
 using HireMe.Contracts.Feedback.Requests;
 using HireMe.Contracts.Feedback.Responses;
 using HireMe.CustomErrors;
@@ -230,7 +231,7 @@ namespace HireMe.Services
                     new FromUserInfo(
                         f.FromUser!.Id,
                         f.FromUser.FirstName + " " + f.FromUser.LastName,
-                        f.FromUser.ImageProfile
+                        string.IsNullOrEmpty(f.FromUser.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(f.FromUser.ImageProfile)
                     )
                 ))
                 .ToListAsync(cancellationToken);

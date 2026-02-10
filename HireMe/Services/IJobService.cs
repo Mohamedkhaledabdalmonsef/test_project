@@ -167,7 +167,7 @@ namespace HireMe.Services
                     {
                         Id = j.Employer.Id,
                         Name = j.Employer.FirstName + " " + j.Employer.LastName,
-                        ImageUrl = j.Employer.ImageProfile,
+                        ImageUrl = string.IsNullOrEmpty(j.Employer.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(j.Employer.ImageProfile),
                         Rate = j.Employer.AverageRating,
                         RateCount = j.Employer.TotalRatingsCount
                     }

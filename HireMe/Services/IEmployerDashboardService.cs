@@ -187,7 +187,7 @@ namespace HireMe.Services
                     {
                         Id = q.Worker!.Id,
                         Name = q.Worker.FirstName + " " + q.Worker.LastName,
-                        ImageUrl = q.Worker.ImageProfile
+                        ImageUrl = string.IsNullOrEmpty(q.Worker.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(q.Worker.ImageProfile)
                     },
                     Question = new QuestionDashboardItemResponse
                     {

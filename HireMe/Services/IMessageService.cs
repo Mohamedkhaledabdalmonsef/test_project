@@ -1,3 +1,4 @@
+using HireMe.Consts;
 using HireMe.Contracts.Message.Requests;
 using HireMe.Contracts.Message.Responses;
 using HireMe.CustomErrors;
@@ -172,7 +173,7 @@ namespace HireMe.Services
                     jc.WorkerId,
                     jc.EmployerId,
                     Worker = new {  jc.Worker!.FirstName, jc.Worker.LastName, jc.Worker.ImageProfile },
-                    Employer = new { jc.Employer!.FirstName, jc.Employer.LastName, jc.Employer.ImageProfile }
+                    Employer = new { jc.Employer!.FirstName, jc.Employer.LastName, jc.Employer.ImageProfile } 
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -194,12 +195,11 @@ namespace HireMe.Services
                 ? new OtherParticipantResponse(
                     jobConnection.EmployerId,
                     $"{jobConnection.Employer.FirstName} {jobConnection.Employer.LastName}",
-                    jobConnection.Employer.ImageProfile)
+                    string.IsNullOrEmpty(jobConnection.Employer.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(jobConnection.Employer.ImageProfile))
                 : new OtherParticipantResponse(
                     jobConnection.WorkerId,
                     $"{jobConnection.Worker.FirstName} {jobConnection.Worker.LastName}",
-                    jobConnection.Worker.ImageProfile);
-
+                    string.IsNullOrEmpty(jobConnection.Worker.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(jobConnection.Worker.ImageProfile));
 
 
             // Retrieve messages for this job connection

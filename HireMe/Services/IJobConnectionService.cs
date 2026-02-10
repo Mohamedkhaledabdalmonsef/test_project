@@ -1,3 +1,4 @@
+using HireMe.Consts;
 using HireMe.Contracts.JobConnection.Responses;
 using HireMe.CustomResult;
 using HireMe.Enums;
@@ -166,7 +167,9 @@ namespace HireMe.Services
                         FullName = userType == UserType.Worker 
                             ? (jc.Employer!.FirstName + " " + jc.Employer!.LastName)
                             : (jc.Worker!.FirstName + " " + jc.Worker!.LastName),
-                        ImageUrl = userType == UserType.Worker ? jc.Employer!.ImageProfile : jc.Worker!.ImageProfile
+                        ImageUrl = userType == UserType.Worker 
+                            ? (string.IsNullOrEmpty(jc.Employer!.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(jc.Employer.ImageProfile))
+                            : (string.IsNullOrEmpty(jc.Worker!.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(jc.Worker.ImageProfile))
                     },
                     CanChat = jc.Status == JobConnectionStatus.Active && jc.InteractionEndDate > now,
                     CanFeedback = jc.InteractionEndDate > now,

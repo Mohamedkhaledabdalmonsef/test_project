@@ -14,5 +14,10 @@
         };
         public static readonly string[] AllowedExtensions = { ".jpg", ".jpeg", ".png" };
 
+        public static string GetImageProfileUrl(string fileName)
+        {
+            return $"{StoredFolderName}/{fileName}";
+        }
+
     }
 }

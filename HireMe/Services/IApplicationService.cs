@@ -1,3 +1,4 @@
+using HireMe.Consts;
 using HireMe.Contracts.Application.Requests;
 using HireMe.Contracts.Application.Responses;
 using HireMe.CustomErrors;
@@ -371,7 +372,7 @@ namespace HireMe.Services
                     {
                         WorkerId = a.WorkerId,
                         FullName = a.Worker!.FirstName + " " + a.Worker.LastName,
-                        ImageProfile = a.Worker.ImageProfile,
+                        ImageProfile = string.IsNullOrEmpty(a.Worker.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(a.Worker.ImageProfile),
                         Rate = a.Worker.AverageRating,
                         RateCount = a.Worker.TotalRatingsCount
                     }

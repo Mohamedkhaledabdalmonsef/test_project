@@ -1,4 +1,5 @@
 using Hangfire.Common;
+using HireMe.Consts;
 using HireMe.Contracts.JobConnection.Responses;
 using HireMe.Contracts.WorkerDashboard;
 using HireMe.CustomResult;
@@ -270,7 +271,7 @@ public class WorkerDashboardService : IWorkerDashboardService
                 {
                     Id = jc.EmployerId,
                     FullName = jc.Employer!.FirstName + " " + jc.Employer!.LastName,
-                    ImageUrl = jc.Employer!.ImageProfile
+                    ImageUrl = string.IsNullOrEmpty(jc.Employer!.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(jc.Employer.ImageProfile)
                 },
                 CanChat = jc.Status == JobConnectionStatus.Active && jc.InteractionEndDate > now,
                 CanFeedback = jc.InteractionEndDate > now,

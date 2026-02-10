@@ -21,7 +21,7 @@ namespace HireMe.Mapping
 
             config.NewConfig<ApplicationUser, UserProfileResponse>()
                 .Map(dest => dest.ImageProfileUrl,
-                src => string.IsNullOrEmpty(src.ImageProfile) ? null : $"/{ImageProfileSettings.StoredFolderName}/{src.ImageProfile}");
+                src => string.IsNullOrEmpty(src.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(src.ImageProfile));
         }
     }
 }
