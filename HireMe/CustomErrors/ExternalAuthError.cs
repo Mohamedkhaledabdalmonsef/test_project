@@ -18,5 +18,20 @@ namespace HireMe.CustomErrors
             "ExternalAuth.UserEmailNotVerified",
             "Your Google account email is not verified. Please verify your email in Google account settings before logging in."
             );
+
+        public static Error InvalidGoogleToken = new Error(
+            "ExternalAuth.InvalidGoogleToken",
+            "Invalid Google ID token. Please try again."
+            );
+
+        public static Error InvalidOrExpiredSession = new Error(
+            "ExternalAuth.InvalidOrExpiredSession",
+            "Your session has expired. Please login again."
+            );
+
+        public static Error UserTypeSelectionRequired = new Error(
+            "ExternalAuth.UserTypeSelectionRequired",
+            "Please select your user type to complete registration."
+            );
     }
 }

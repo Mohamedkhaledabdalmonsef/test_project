@@ -18,6 +18,8 @@ namespace HireMe.Authentication
         TokenInformation GenerateToken(ApplicationUser User, IEnumerable<string> roles);
 
         string? ValidateToken(string token);
+        
+        string? GetUserIdFromToken(string token);
     }
     public class JwtProvider : IJwtProvider
     {
@@ -86,6 +88,32 @@ namespace HireMe.Authentication
                 return null;
             }
 
+        }
+
+        public string? GetUserIdFromToken(string token)
+        {
+            var TokenHandler = new JwtSecurityTokenHandler();
+            var SymmetricKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_JwtOptions.Key));
+            try
+            {
+                TokenHandler.ValidateToken(token, new TokenValidationParameters
+                {
+                    IssuerSigningKey = SymmetricKey,
+                    ValidateIssuerSigningKey = true,
+                    ValidateIssuer = false,
+                    ValidateAudience = false,
+                    ValidateLifetime = false, // Allow expired tokens
+                    ClockSkew = TimeSpan.Zero,
+                }, out SecurityToken validatedToken);
+
+                var JwtToken = (JwtSecurityToken)validatedToken;
+                var UserId = JwtToken.Claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Sub)?.Value;
+                return UserId;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }

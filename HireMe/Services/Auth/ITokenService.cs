@@ -44,7 +44,7 @@ namespace HireMe.Services
 
             _logger.LogInformation("Starting refresh token process");
 
-            var userId = _jwtProvider.ValidateToken(token);
+            var userId = _jwtProvider.GetUserIdFromToken(token);
             if (userId is null)
             {
                 _logger.LogWarning("Invalid JWT token provided");
@@ -73,6 +73,8 @@ namespace HireMe.Services
 
 
             userRefreshToken.RevokedOn = DateTime.UtcNow;
+            _context.RefreshTokens.Update(userRefreshToken);
+            await _context.SaveChangesAsync();
             _logger.LogInformation("Revoked old refresh token for UserId {UserId}", user.Id);
 
 
@@ -88,7 +90,7 @@ namespace HireMe.Services
         {
             _logger.LogInformation("Starting refresh token revocation process");
 
-            var userId = _jwtProvider.ValidateToken(token);
+            var userId = _jwtProvider.GetUserIdFromToken(token);
             if (userId is null)
             {
                 _logger.LogWarning("Invalid JWT token provided for revocation");

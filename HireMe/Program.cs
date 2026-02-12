@@ -125,6 +125,7 @@ namespace HireMe
             builder.Services.AddScoped<IImageProfileService, ImageProfileService>();
 
             builder.Services.AddScoped<ITemporarySessionStore, MemoryTemporarySessionStore>();
+            builder.Services.AddScoped<IGoogleAuthContext, GoogleAuthContext>();
             builder.Services.AddScoped<IRefreshTokenHelper, RefreshTokenHelper>();
             builder.Services.AddScoped<IAuthServiceHelper, AuthServiceHelper>();
             builder.Services.AddScoped<IUserCreationHelper, UserCreationHelper>();

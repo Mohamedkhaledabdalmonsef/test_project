@@ -81,7 +81,7 @@ public class NotificationService : INotificationService
 
             // Send via FCM push notification
             _logger.LogInformation("Sending notification to user {UserId} via FCM", userId);
-            await SendPushNotificationAsync(userId, title, body,type.ToString(), data);
+            await SendPushNotificationAsync(userId, title, body,((int)type), data);
 
             return Result.Success();
         }
@@ -228,7 +228,7 @@ public class NotificationService : INotificationService
     }
 
 
-    private async Task SendPushNotificationAsync(string userId, string title, string body,string type, Dictionary<string, string>? data)
+    private async Task SendPushNotificationAsync(string userId, string title, string body,int type, Dictionary<string, string>? data)
     {
         try
         {
@@ -250,7 +250,7 @@ public class NotificationService : INotificationService
             var notificationData = data ?? new Dictionary<string, string>();
             notificationData["title"] = title;
             notificationData["body"] = body;
-            notificationData["type"] = type;
+            notificationData["type"] = type.ToString();
             
             // Send push notification via FCM
             var success = await _fcmService.SendPushNotificationAsync(
