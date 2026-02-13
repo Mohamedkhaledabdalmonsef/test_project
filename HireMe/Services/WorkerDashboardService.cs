@@ -59,6 +59,15 @@ public interface IWorkerDashboardService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A Result containing WorkerDashboardQuestionsResponse with questions, jobs, and answers.</returns>
     Task<Result<WorkerDashboardQuestionsResponse>> GetWorkerQuestionsAsync(string workerId, bool? hasAnswer, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets all applications submitted by the worker with job and employer details.
+    /// Filters applications to only those created after the latest job connection date.
+    /// </summary>
+    /// <param name="workerId">The ID of the worker.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A Result containing list of WorkerApplicationReviewResponse with applications and job details.</returns>
+    Task<Result<IEnumerable<WorkerApplicationReviewResponse>>> GetApplicationsForWorkerReviewAsync(string workerId, CancellationToken cancellationToken = default);
 }
 
 public class WorkerDashboardService : IWorkerDashboardService
@@ -367,5 +376,59 @@ public class WorkerDashboardService : IWorkerDashboardService
         };
 
         return Result.Success(response);
+    }
+
+    /// <summary>
+    /// Gets all applications submitted by the worker with job and employer details.
+    /// Filters applications to only those created after the latest job connection date.
+    /// This ensures we only show applications from the current job search cycle.
+    /// </summary>
+    public async Task<Result<IEnumerable<WorkerApplicationReviewResponse>>> GetApplicationsForWorkerReviewAsync(string workerId, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Retrieving all applications for worker {WorkerId}", workerId);
+
+        // Get the latest job connection date to filter applications
+        var latestJobConnectionDate = await GetLatestJobConnectionDateAsync(workerId, cancellationToken);
+
+        if (latestJobConnectionDate.HasValue)
+        {
+            _logger.LogDebug("Filtering applications after latest job connection date: {Date}", latestJobConnectionDate.Value);
+        }
+
+        // Build query for applications
+        var applicationsQuery = _context.Applications
+            .AsNoTracking()
+            .Where(a => a.WorkerId == workerId);
+
+        // Filter by latest job connection date if exists
+        if (latestJobConnectionDate.HasValue)
+        {
+            applicationsQuery = applicationsQuery.Where(a => a.CreatedAt > latestJobConnectionDate.Value);
+        }
+
+        var applications = await applicationsQuery
+            .OrderByDescending(a => a.CreatedAt)
+            .Select(a => new WorkerApplicationReviewResponse
+            {
+                ApplicationId = a.Id,
+                Message = a.Message,
+                Status = a.Status,
+                CreatedAt = a.CreatedAt,
+                UpdatedAt = a.UpdatedAt,
+                StatusChangedAt = a.StatusChangedAt,
+                Job = new JobDetailForWorkerResponse
+                {
+                    JobId = a.Job!.Id,
+                    JobTitle = a.Job.JobTitle,
+                    Salary = a.Job.Salary,
+                    GovernorateName = a.Job.Governorate!.NameArabic,
+                    WorkingHoursPerDay = a.Job.WorkingHoursPerDay,
+                    WorkingDaysPerWeek = a.Job.WorkingDaysPerWeek
+                }
+            })
+            .ToListAsync(cancellationToken);
+
+        _logger.LogInformation("Retrieved {Count} applications for worker {WorkerId}", applications.Count, workerId);
+        return Result.Success<IEnumerable<WorkerApplicationReviewResponse>>(applications);
     }
 }

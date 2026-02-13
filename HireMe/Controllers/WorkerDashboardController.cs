@@ -209,4 +209,67 @@ public class WorkerDashboardController : ControllerBase
         var result = await _workerDashboardService.GetWorkerQuestionsAsync(workerId!, hasAnswer, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
     }
+
+    /// <summary>
+    /// Get worker's applications with job and employer details
+    /// </summary>
+    /// <remarks>
+    /// Returns all applications submitted by the worker with comprehensive job and employer information.
+    /// Applications are filtered to only show those created AFTER the latest JobConnection.CreatedAt.
+    /// 
+    /// **Filtering Logic**:
+    /// - Applications are filtered to only show those created AFTER the most recent job connection
+    /// - This separates current job search applications from historical employment data
+    /// - If worker never had a job connection, all applications are returned
+    /// 
+    /// **Response Structure**:
+    /// - List of applications ordered by creation date (newest first)
+    /// - Each application includes:
+    ///   * Application details (ID, message, status, timestamps)
+    ///   * Basic job information (ID, title, salary, location, hours, days)
+    /// 
+    /// **Application Status Values**:
+    /// - Applied (0): Initial application submitted, awaiting employer response
+    /// - Accepted (1): Employer accepted the application
+    /// - Rejected (2): Employer rejected the application
+    /// - Withdrawn (3): Worker withdrew the application
+    /// - WorkerAcceptedAtAnotherJob (4): Worker accepted another job offer
+    /// - EmployerChooseAnotherWorker (5): Employer chose a different candidate
+    /// - JobClosed (6): Job was closed before decision
+    /// 
+    /// **Sample Response**:
+    /// 
+    ///     [
+    ///         {
+    ///             "applicationId": 42,
+    ///             "message": "I am very interested in this position.",
+    ///             "status": 0,
+    ///             "createdAt": "2026-02-10T09:30:00Z",
+    ///             "updatedAt": null,
+    ///             "statusChangedAt": null,
+    ///             "job": {
+    ///                 "jobId": 15,
+    ///                 "jobTitle": "Software Engineer",
+    ///                 "salary": 5000.00,
+    ///                 "governorateName": "Cairo",
+    ///                 "workingHoursPerDay": 8,
+    ///                 "workingDaysPerWeek": 5
+    ///             }
+    ///         }
+    ///     ]
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="200">Applications retrieved successfully.</response>
+    /// <response code="401">User is not authenticated.</response>
+    /// <response code="403">User is not authorized (not a worker).</response>
+    [HttpGet("applications")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetApplications(CancellationToken cancellationToken)
+    {
+        var workerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var result = await _workerDashboardService.GetApplicationsForWorkerReviewAsync(workerId!, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+    }
 }
