@@ -20,7 +20,7 @@ namespace HireMe.Services
         Task<Result<JobResponse>> GetJobByIdAsync(int jobId, CancellationToken cancellationToken = default);
         Task<Result> CloseJobAsync(int jobId, CancellationToken cancellationToken = default);
         Task<Result<int>> GetLastJobIdForEmployerAsync(string employerId, CancellationToken cancellationToken = default);
-        Task<Result<IEnumerable<JobSummaryResponse>>> GetAllJobsAsync(CancellationToken cancellationToken = default);
+        Task<Result<PagedJobsResponse>> GetAllJobsAsync(JobFilterRequest filter, CancellationToken cancellationToken = default);
     }
 
     public class JobService : IJobService
@@ -101,7 +101,7 @@ namespace HireMe.Services
                     Address = j.Address,
                     Description = j.Description,
                     Experience = j.Experience,
-                    GovernorateName = j.Governorate.NameArabic,
+                    GovernorateName = j.Governorate!.NameArabic,
                     WorkingDaysInArabic = WorkDaysInArabic.GetDays(j.WorkDays)
                 })
                 .FirstOrDefaultAsync(cancellationToken);
@@ -145,18 +145,127 @@ namespace HireMe.Services
             return Result.Success();
         }
 
-        public async Task<Result<IEnumerable<JobSummaryResponse>>> GetAllJobsAsync(CancellationToken cancellationToken = default)
+        public async Task<Result<PagedJobsResponse>> GetAllJobsAsync(JobFilterRequest filter, CancellationToken cancellationToken = default)
         {
-            _logger.LogInformation("Retrieving all jobs");
+            _logger.LogInformation("Retrieving jobs with filters - Page: {PageNumber}, PageSize: {PageSize}", filter.PageNumber, filter.PageSize);
 
-            var jobs = await _context.Jobs
+            var query = _context.Jobs
                 .Where(j => j.Status == JobStatus.Published)
+                .AsQueryable();
+
+            // Apply Governorate Filter
+            if (filter.GovernorateId.HasValue)
+            {
+                query = query.Where(j => j.GovernorateId == filter.GovernorateId.Value);
+                _logger.LogInformation("Filtering by Governorate ID: {GovernorateId}", filter.GovernorateId.Value);
+            }
+
+            // Apply Gender Filter
+            if (filter.Gender.HasValue && filter.Gender.Value != PreferredGender.Any)
+            {
+                query = query.Where(j => j.Gender == filter.Gender.Value || j.Gender == PreferredGender.Any);
+                _logger.LogInformation("Filtering by Gender: {Gender}", filter.Gender.Value);
+            }
+
+            // Apply Salary Range Filter
+            if (filter.MinSalary.HasValue)
+            {
+                query = query.Where(j => j.Salary >= filter.MinSalary.Value);
+                _logger.LogInformation("Filtering by MinSalary: {MinSalary}", filter.MinSalary.Value);
+            }
+            if (filter.MaxSalary.HasValue)
+            {
+                query = query.Where(j => j.Salary <= filter.MaxSalary.Value);
+                _logger.LogInformation("Filtering by MaxSalary: {MaxSalary}", filter.MaxSalary.Value);
+            }
+
+            // Apply Working Hours Per Day Filter
+            if (filter.MinWorkingHoursPerDay.HasValue)
+            {
+                query = query.Where(j => j.WorkingHoursPerDay >= filter.MinWorkingHoursPerDay.Value);
+                _logger.LogInformation("Filtering by Min Working Hours Per Day: {Hours}", filter.MinWorkingHoursPerDay.Value);
+            }
+            if (filter.MaxWorkingHoursPerDay.HasValue)
+            {
+                query = query.Where(j => j.WorkingHoursPerDay <= filter.MaxWorkingHoursPerDay.Value);
+                _logger.LogInformation("Filtering by Max Working Hours Per Day: {Hours}", filter.MaxWorkingHoursPerDay.Value);
+            }
+
+            // Apply Working Days Per Week Filter
+            if (filter.MinWorkingDaysPerWeek.HasValue)
+            {
+                query = query.Where(j => j.WorkingDaysPerWeek >= filter.MinWorkingDaysPerWeek.Value);
+                _logger.LogInformation("Filtering by Min Working Days Per Week: {Days}", filter.MinWorkingDaysPerWeek.Value);
+            }
+            if (filter.MaxWorkingDaysPerWeek.HasValue)
+            {
+                query = query.Where(j => j.WorkingDaysPerWeek <= filter.MaxWorkingDaysPerWeek.Value);
+                _logger.LogInformation("Filtering by Max Working Days Per Week: {Days}", filter.MaxWorkingDaysPerWeek.Value);
+            }
+
+            // Apply Specific Work Days Bitmask Filter
+            if (filter.SpecificWorkDays.HasValue)
+            {
+                query = query.Where(j => (j.WorkDays & filter.SpecificWorkDays.Value) == filter.SpecificWorkDays.Value);
+                _logger.LogInformation("Filtering by Specific Work Days Bitmask: {Bitmask}", filter.SpecificWorkDays.Value);
+            }
+
+            // Apply Accommodation Filter
+            if (filter.HasAccommodation.HasValue)
+            {
+                query = query.Where(j => j.HasAccommodation == filter.HasAccommodation.Value);
+                _logger.LogInformation("Filtering by HasAccommodation: {HasAccommodation}", filter.HasAccommodation.Value);
+            }
+
+            // Apply Shift Type Filter
+            if (filter.ShiftType.HasValue)
+            {
+                query = query.Where(j => j.ShiftType == filter.ShiftType.Value);
+                _logger.LogInformation("Filtering by ShiftType: {ShiftType}", filter.ShiftType.Value);
+            }
+
+            // Apply Posted Within Days Filter
+            if (filter.PostedWithinDays.HasValue)
+            {
+                var cutoffDate = DateTime.UtcNow.AddDays(-filter.PostedWithinDays.Value);
+                query = query.Where(j => j.CreatedAt >= cutoffDate);
+                _logger.LogInformation("Filtering by Posted Within {Days} days", filter.PostedWithinDays.Value);
+            }
+
+            // Apply Search Keyword Filter
+            if (!string.IsNullOrWhiteSpace(filter.SearchKeyword))
+            {
+                var keyword = filter.SearchKeyword.Trim().ToLower();
+                query = query.Where(j => j.JobTitle.ToLower().Contains(keyword) ||
+                                        (j.Description != null && j.Description.ToLower().Contains(keyword)));
+                _logger.LogInformation("Filtering by Search Keyword: {Keyword}", filter.SearchKeyword);
+            }
+
+            // Apply Employer Rating Filter
+            if (filter.MinEmployerRating.HasValue)
+            {
+                query = query.Where(j => j.Employer != null && j.Employer.AverageRating >= (double)filter.MinEmployerRating.Value);
+                _logger.LogInformation("Filtering by Min Employer Rating: {Rating}", filter.MinEmployerRating.Value);
+            }
+
+            // Get total count before pagination
+            var totalCount = await query.CountAsync(cancellationToken);
+            _logger.LogInformation("Total jobs matching filters: {TotalCount}", totalCount);
+
+            // Apply Sorting
+            query = ApplySorting(query, filter.SortBy, filter.SortOrder);
+
+            // Apply Pagination
+            var jobs = await query
+                .AsSplitQuery()
+                .Skip((filter.PageNumber - 1) * filter.PageSize)
+                .Take(filter.PageSize)
                 .Select(j => new JobSummaryResponse
                 {
                     Id = j.Id,
                     JobTitle = j.JobTitle,
                     Salary = j.Salary,
-                    GovernorateName = j.Governorate.NameArabic,
+                    GovernorateName = j.Governorate!.NameArabic,
                     NumberOfQuestions = j.Questions != null ? j.Questions.Count : 0,
                     NumberOfApplications = j.Applications != null ? j.Applications.Count : 0,
                     WorkingHoursPerDay = j.WorkingHoursPerDay,
@@ -165,7 +274,7 @@ namespace HireMe.Services
                     IsUpdated = j.UpdatedAt != null,
                     Employer = new EmployerInfoResponse
                     {
-                        Id = j.Employer.Id,
+                        Id = j.Employer!.Id,
                         Name = j.Employer.FirstName + " " + j.Employer.LastName,
                         ImageUrl = string.IsNullOrEmpty(j.Employer.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(j.Employer.ImageProfile),
                         Rate = j.Employer.AverageRating,
@@ -174,8 +283,44 @@ namespace HireMe.Services
                 })
                 .ToListAsync(cancellationToken);
 
-            _logger.LogInformation("Successfully retrieved {JobCount} jobs", jobs.Count);
-            return Result.Success<IEnumerable<JobSummaryResponse>>(jobs);
+            // Calculate pagination metadata
+            var totalPages = (int)Math.Ceiling(totalCount / (double)filter.PageSize);
+
+            var response = new PagedJobsResponse
+            {
+                Jobs = jobs,
+                TotalCount = totalCount,
+                PageNumber = filter.PageNumber,
+                PageSize = filter.PageSize,
+                TotalPages = totalPages,
+                HasPreviousPage = filter.PageNumber > 1,
+                HasNextPage = filter.PageNumber < totalPages
+            };
+
+            _logger.LogInformation("Successfully retrieved {JobCount} jobs for page {PageNumber} of {TotalPages}", jobs.Count, filter.PageNumber, totalPages);
+            return Result.Success(response);
+        }
+
+        private IQueryable<Job> ApplySorting(IQueryable<Job> query, JobSortBy? sortBy, SortOrder sortOrder)
+        {
+            var isAscending = sortOrder == SortOrder.Ascending;
+
+            return sortBy switch
+            {
+                JobSortBy.Salary => isAscending
+                    ? query.OrderBy(j => j.Salary).ThenByDescending(j => j.CreatedAt)
+                    : query.OrderByDescending(j => j.Salary).ThenByDescending(j => j.CreatedAt),
+
+                JobSortBy.Date => isAscending
+                    ? query.OrderBy(j => j.CreatedAt)
+                    : query.OrderByDescending(j => j.CreatedAt),
+
+                JobSortBy.Rating => isAscending
+                    ? query.OrderBy(j => j.Employer != null ? j.Employer.AverageRating : 0).ThenByDescending(j => j.CreatedAt)
+                    : query.OrderByDescending(j => j.Employer != null ? j.Employer.AverageRating : 0).ThenByDescending(j => j.CreatedAt),
+
+                _ => query.OrderByDescending(j => j.CreatedAt) // Default: newest first
+            };
         }
         public async Task<Result<int>> GetLastJobIdForEmployerAsync(string employerId, CancellationToken cancellationToken = default)
         {
