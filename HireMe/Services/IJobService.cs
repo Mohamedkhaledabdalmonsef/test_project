@@ -102,8 +102,17 @@ namespace HireMe.Services
                     Description = j.Description,
                     Experience = j.Experience,
                     GovernorateName = j.Governorate!.NameArabic,
-                    WorkingDaysInArabic = WorkDaysInArabic.GetDays(j.WorkDays)
+                    WorkingDaysInArabic = WorkDaysInArabic.GetDays(j.WorkDays),
+                    Employer = new EmployerInfoResponse
+                    {
+                        Id = j.Employer!.Id,
+                        Name = j.Employer.FirstName + " " + j.Employer.LastName,
+                        ImageUrl = string.IsNullOrEmpty(j.Employer.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(j.Employer.ImageProfile),
+                        Rate = j.Employer.AverageRating,
+                        RateCount = j.Employer.TotalRatingsCount
+                    }
                 })
+                .AsNoTracking()
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (job is null)
