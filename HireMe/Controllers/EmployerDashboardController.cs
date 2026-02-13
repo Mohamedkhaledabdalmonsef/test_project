@@ -231,5 +231,91 @@ namespace HireMe.Controllers
             var result = await _employerDashboardService.GetEmployerQuestionsAsync(employerId!, jobId, hasAnswer, cancellationToken);
             return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
         }
+
+        /// <summary>
+        /// Get all applications for a specific job with worker information
+        /// </summary>
+        /// <remarks>
+        /// Returns a list of all applications for a specific job with detailed worker information.
+        /// Applications can be optionally filtered by status.
+        /// 
+        /// Application Information:
+        ///    - Application ID
+        ///    - Message from worker (optional)
+        ///    - Current status (Applied, Accepted, Rejected, Withdrawn, etc.)
+        ///    - Created date, last updated date, and status change date
+        /// 
+        /// Worker Information:
+        ///    - Worker ID and full name
+        ///    - Profile image URL
+        ///    - Average rating (0-5) and total ratings count
+        ///    - Phone number for contact
+        /// 
+        /// Application Status Values:
+        ///    - Applied (0): Initial application submitted
+        ///    - Accepted (1): Employer accepted the application
+        ///    - Rejected (2): Employer rejected the application
+        ///    - Withdrawn (3): Worker withdrew the application
+        ///    - WorkerAcceptedAtAnotherJob (4): Worker accepted another job offer
+        ///    - EmployerChooseAnotherWorker (5): Employer chose a different worker
+        ///    - JobClosed (6): Job was closed before decision
+        /// 
+        /// Query Parameters:
+        ///    - None (returns all applications for the job)
+        /// 
+        /// Sample response:
+        /// 
+        ///     [
+        ///         {
+        ///             "applicationId": 42,
+        ///             "message": "I am very interested in this position and have 5 years of experience.",
+        ///             "status": 0,
+        ///             "createdAt": "2026-02-10T09:30:00Z",
+        ///             "updatedAt": null,
+        ///             "statusChangedAt": null,
+        ///             "worker": {
+        ///                 "workerId": "user789",
+        ///                 "fullName": "Ahmed Mohamed Ali",
+        ///                 "imageUrl": "https://example.com/profiles/ahmed.jpg",
+        ///                 "averageRating": 4.5,
+        ///                 "totalRatingsCount": 12,
+        ///                 "phoneNumber": "+201234567890"
+        ///             }
+        ///         },
+        ///         {
+        ///             "applicationId": 38,
+        ///             "message": "Looking forward to working with you.",
+        ///             "status": 0,
+        ///             "createdAt": "2026-02-09T14:20:00Z",
+        ///             "updatedAt": null,
+        ///             "statusChangedAt": null,
+        ///             "worker": {
+        ///                 "workerId": "user456",
+        ///                 "fullName": "Fatima Hassan",
+        ///                 "imageUrl": null,
+        ///                 "averageRating": 4.8,
+        ///                 "totalRatingsCount": 25,
+        ///                 "phoneNumber": "+201098765432"
+        ///             }
+        ///         }
+        ///     ]
+        /// </remarks>
+        /// <param name="jobId">The job ID to get applications for.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <response code="200">Applications returned successfully.</response>
+        /// <response code="400">Job not found or employer does not own the job.</response>
+        /// <response code="401">User is not authenticated.</response>
+        /// <response code="403">User is not authorized (not an employer).</response>
+        [HttpGet("jobs/{jobId}/applications")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetApplicationsForReview([FromRoute] int jobId, CancellationToken cancellationToken)
+        {
+            var employerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _employerDashboardService.GetApplicationsForEmployerReviewAsync(employerId!, jobId, cancellationToken);
+            return result.IsSuccess ? Ok(result.Value) : BadRequest(result.Error);
+        }
     }
 }

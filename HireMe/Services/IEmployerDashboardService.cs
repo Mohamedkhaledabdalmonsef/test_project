@@ -15,6 +15,7 @@ namespace HireMe.Services
         Task<Result<IEnumerable<RecentJobsSummaryResponse>>> GetRecentJobsAsync(string employerId, CancellationToken cancellationToken = default);
         Task<Result<EmployerDashboardResponse>> GetEmployerDashboardAsync(string employerId, CancellationToken cancellationToken = default);
         Task<Result<EmployerDashboardQuestionsResponse>> GetEmployerQuestionsAsync(string employerId, int jobId, bool? hasAnswer, CancellationToken cancellationToken = default);
+        Task<Result<IEnumerable<EmployerApplicationReviewResponse>>> GetApplicationsForEmployerReviewAsync(string employerId, int jobId, CancellationToken cancellationToken = default);
     }
 
     public class EmployerDashboardService : IEmployerDashboardService
@@ -220,6 +221,49 @@ namespace HireMe.Services
             };
 
             return Result.Success(response);
+        }
+
+        public async Task<Result<IEnumerable<EmployerApplicationReviewResponse>>> GetApplicationsForEmployerReviewAsync(string employerId, int jobId, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("Retrieving all applications for job {JobId} by employer {EmployerId}", jobId, employerId);
+
+            // Verify job ownership
+            var jobExists = await _context.Jobs
+                .AnyAsync(j => j.Id == jobId && j.EmployerId == employerId, cancellationToken);
+
+            if (!jobExists)
+            {
+                _logger.LogWarning("Job {JobId} not found or does not belong to employer {EmployerId}", jobId, employerId);
+                return Result.Failure<IEnumerable<EmployerApplicationReviewResponse>>(JobErrors.JobNotFound);
+            }
+
+            var applications = await _context.Applications
+                .AsNoTracking()
+                .Where(a => a.JobId == jobId)
+                .OrderByDescending(a => a.CreatedAt)
+                .Select(a => new EmployerApplicationReviewResponse
+                {
+                    ApplicationId = a.Id,
+                    Message = a.Message,
+                    Status = a.Status,
+                    CreatedAt = a.CreatedAt,
+                    UpdatedAt = a.UpdatedAt,
+                    StatusChangedAt = a.StatusChangedAt,
+                    Worker = new WorkerDetailForEmployerResponse
+                    {
+                        WorkerId = a.Worker!.Id,
+                        FullName = $"{a.Worker.FirstName} {a.Worker.LastName}",
+                        ImageUrl = string.IsNullOrEmpty(a.Worker.ImageProfile) 
+                            ? null 
+                            : ImageProfileSettings.GetImageProfileUrl(a.Worker.ImageProfile),
+                        AverageRating = a.Worker.AverageRating,
+                        TotalRatingsCount = a.Worker.TotalRatingsCount,
+                    }
+                })
+                .ToListAsync(cancellationToken);
+
+            _logger.LogInformation("Retrieved {Count} applications for job {JobId}", applications.Count, jobId);
+            return Result.Success<IEnumerable<EmployerApplicationReviewResponse>>(applications);
         }
     }
 }
