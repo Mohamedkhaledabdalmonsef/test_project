@@ -607,6 +607,100 @@ namespace HireMe.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("HireMe.Models.Report", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<double?>("ConfidenceScore")
+                        .HasColumnType("float")
+                        .HasComment("LLM confidence score (0-1)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DetailedAnalysisInArabic")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasComment("Detailed Arabic analysis for user display");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("IsViolation")
+                        .HasColumnType("bit")
+                        .HasComment("LLM's decision on whether content violates policies");
+
+                    b.Property<string>("ReportedContent")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)")
+                        .HasComment("Snapshot of content at time of report");
+
+                    b.Property<string>("ReportedId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ReporterId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2")
+                        .HasComment("When the report was processed by the system");
+
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasComment("Current status of the report");
+
+                    b.Property<int>("TargetId")
+                        .HasColumnType("int")
+                        .HasComment("ID of the reported entity");
+
+                    b.Property<int>("TargetType")
+                        .HasColumnType("int")
+                        .HasComment("Type of entity being reported (Job, Message, etc.)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ViolationCategories")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasComment("Comma-separated list of violation categories");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_Report_CreatedAt");
+
+                    b.HasIndex("IsViolation")
+                        .HasDatabaseName("IX_Report_IsViolation");
+
+                    b.HasIndex("ReportedId")
+                        .HasDatabaseName("IX_Report_ReportedId");
+
+                    b.HasIndex("ReporterId")
+                        .HasDatabaseName("IX_Report_ReporterId");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_Report_Status");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("IX_Report_Status_CreatedAt")
+                        .HasFilter("[Status] = 0");
+
+                    b.HasIndex("TargetType", "TargetId")
+                        .HasDatabaseName("IX_Report_Target");
+
+                    b.ToTable("Reports");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -911,6 +1005,25 @@ namespace HireMe.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HireMe.Models.Report", b =>
+                {
+                    b.HasOne("HireMe.Models.ApplicationUser", "Reported")
+                        .WithMany()
+                        .HasForeignKey("ReportedId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HireMe.Models.ApplicationUser", "Reporter")
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Reported");
+
+                    b.Navigation("Reporter");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

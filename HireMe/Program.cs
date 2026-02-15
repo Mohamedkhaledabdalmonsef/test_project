@@ -17,6 +17,7 @@ using HireMe.Models;
 using HireMe.Persistence;
 using HireMe.SeedingData;
 using HireMe.Services;
+using HireMe.Services.LlmProviders;
 using Mapster;
 using MapsterMapper;
 using Microsoft.AspNetCore.Authentication;
@@ -101,11 +102,13 @@ namespace HireMe
             builder.Services.AddScoped<IApplicationService, ApplicationService>();
             builder.Services.AddScoped<IApplicationStatusBackgroundJob, ApplicationStatusBackgroundJob>();
             builder.Services.AddScoped<IJobConnectionCompletionBackgroundJob, JobConnectionCompletionBackgroundJob>();
+            builder.Services.AddScoped<IReportModerationBackgroundJob, ReportModerationBackgroundJob>();
             builder.Services.AddScoped<IJobConnectionService, JobConnectionService>();
             builder.Services.AddScoped<IEmployerDashboardService, EmployerDashboardService>();
             builder.Services.AddScoped<IWorkerDashboardService, WorkerDashboardService>();
             builder.Services.AddScoped<IFeedbackService, FeedbackService>();
             builder.Services.AddScoped<IMessageService, MessageService>();
+            builder.Services.AddScoped<IReportService, ReportService>();
             
             // Notification Services
             builder.Services.AddScoped<INotificationService, NotificationService>();
@@ -130,6 +133,17 @@ namespace HireMe
             builder.Services.AddScoped<IAuthServiceHelper, AuthServiceHelper>();
             builder.Services.AddScoped<IUserCreationHelper, UserCreationHelper>();
             builder.Services.AddScoped<IEmailHelper, EmailHelper>();
+            
+            // Gemini Content Moderation Service
+            builder.Services.AddScoped<IGeminiModerationService, GeminiModerationService>();
+            builder.Services.AddHttpClient("GeminiApi");
+            
+            // Grok Content Moderation Service
+            builder.Services.AddScoped<IGrokModerationService, GrokModerationService>();
+            builder.Services.AddHttpClient("GrokApi");
+            
+            // Unified Moderation Service (can use any LLM provider)
+            builder.Services.AddScoped<IModerationService, ModerationService>();
 
             builder.Services.AddTransient<AppDbSeeder>();
 

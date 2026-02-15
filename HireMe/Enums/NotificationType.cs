@@ -9,5 +9,7 @@ public enum NotificationType
     NewQuestion = 5,
     QuestionAnswered = 6,
     JobConnectionCancelled = 7,
-    FeedbackReady = 8
+    FeedbackReady = 8,
+    ReportResolved = 9,
+    ContentViolationDetected = 10
 }

@@ -31,6 +31,8 @@ namespace HireMe.Persistence
 
         public DbSet<Notification> Notifications {get;set;}
 
+        public DbSet<Report> Reports {get;set;}
+
         
         
         protected override void OnModelCreating(ModelBuilder builder)
@@ -44,6 +46,7 @@ namespace HireMe.Persistence
            builder.Entity<Feedback>().HasQueryFilter(f => !f.IsDeleted);
            builder.Entity<Message>().HasQueryFilter(m => !m.IsDeleted);
            builder.Entity<Notification>().HasQueryFilter(n => !n.IsDeleted);
+           builder.Entity<Report>().HasQueryFilter(r => !r.IsDeleted);
 
             builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
             base.OnModelCreating(builder);

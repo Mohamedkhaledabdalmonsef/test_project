@@ -304,3 +304,15 @@ PublishScripts/
 local.properties
 .loadpath
 .recommenders
+
+##############################################
+# Test-Only Endpoints & Files
+##############################################
+# Test controller for manual testing of content moderation
+**/Controllers/ContentModerationController.cs
+
+# HTTP test files for API testing
+**/ContentModeration-Test.http
+
+# ContentModeration DTOs/Contracts (test-only)
+**/Contracts/ContentModeration/
