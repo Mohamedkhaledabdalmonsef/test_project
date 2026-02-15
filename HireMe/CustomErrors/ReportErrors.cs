@@ -24,4 +24,7 @@ public static class ReportErrors
 
     public static readonly Error CannotReportOwnContent = 
         new("Report.CannotReportOwnContent", "You cannot report your own content.");
+
+    public static readonly Error Unauthorized = 
+        new("Report.Unauthorized", "You are not authorized to view this report.");
 }

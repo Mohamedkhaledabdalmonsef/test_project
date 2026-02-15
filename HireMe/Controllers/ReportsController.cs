@@ -1,4 +1,5 @@
 using HireMe.Contracts.Report;
+using HireMe.Contracts.Report.Responses;
 using HireMe.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -97,6 +98,57 @@ public class ReportsController : ControllerBase
 
         return result.IsSuccess 
             ? Ok() 
+            : BadRequest(result.Error);
+    }
+
+    /// <summary>
+    /// Get a report by ID
+    /// </summary>
+    /// <param name="reportId">The ID of the report</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Report details</returns>
+    /// <remarks>
+    /// **Authorization:**
+    /// Only the reporter or the reported user can view the report details.
+    /// 
+    /// **Response Includes:**
+    /// - Report ID
+    /// - Reporter user ID
+    /// - Reported user ID
+    /// - Content snapshot at time of report
+    /// - Target type (Job, Message, Question, etc.)
+    /// - Report status (Pending, Resolved, Dismissed)
+    /// - Violation flag (if moderation completed)
+    /// - Violation categories (if any violations detected)
+    /// - Detailed analysis in Arabic (for user understanding)
+    /// - Report creation timestamp
+    /// 
+    /// **Possible Errors:**
+    /// - **Report.NotFound**: Report does not exist
+    /// - **Report.Unauthorized**: User is not the reporter or reported person
+    /// 
+    /// Sample request:
+    /// 
+    ///     GET /Reports/123
+    /// 
+    /// </remarks>
+    /// <response code="200">Report details returned successfully</response>
+    /// <response code="400">Report not found or unauthorized</response>
+    /// <response code="401">User is not authenticated</response>
+    [HttpGet("{reportId}")]
+    [ProducesResponseType(typeof(ReportDetailsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetReportById(
+        [FromRoute] int reportId, 
+        CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+        var result = await _reportService.GetReportByIdAsync(userId, reportId, cancellationToken);
+
+        return result.IsSuccess 
+            ? Ok(result.Value) 
             : BadRequest(result.Error);
     }
 }

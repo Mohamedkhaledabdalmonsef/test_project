@@ -2,6 +2,7 @@ using Hangfire;
 using HireMe.BackgroundJobs;
 using HireMe.Consts;
 using HireMe.Contracts.Report;
+using HireMe.Contracts.Report.Responses;
 using HireMe.CustomErrors;
 using HireMe.CustomResult;
 using HireMe.Enums;
@@ -14,6 +15,7 @@ namespace HireMe.Services;
 public interface IReportService
 {
     Task<Result> CreateReportAsync(string reporterId, CreateReportRequest request, CancellationToken cancellationToken = default);
+    Task<Result<ReportDetailsResponse>> GetReportByIdAsync(string userId, int reportId, CancellationToken cancellationToken = default);
 }
 
 public class ReportService : IReportService
@@ -134,16 +136,16 @@ public class ReportService : IReportService
         if (job.EmployerId == reporterId)
             return Result.Failure<(string, string)>(ReportErrors.CannotReportOwnContent);
 
-        var content = $"Job Title: {job.JobTitle}";
+        var content = $"عنوان الوظيفة: {job.JobTitle}";
         
         if (!string.IsNullOrWhiteSpace(job.Description))
-            content += $"\nDescription: {job.Description}";
+            content += $"\nالوصف: {job.Description}";
         
         if (!string.IsNullOrWhiteSpace(job.Experience))
-            content += $"\nExperience: {job.Experience}";
+            content += $"\nالخبرة: {job.Experience}";
         
         if (!string.IsNullOrWhiteSpace(job.Address))
-            content += $"\nAddress: {job.Address}";
+            content += $"\nالعنوان: {job.Address}";
 
         return Result.Success((content, job.EmployerId));
     }
@@ -251,5 +253,56 @@ public class ReportService : IReportService
             return Result.Failure<(string, string)>(ReportErrors.EmptyContent);
 
         return Result.Success((application.Message, application.WorkerId));
+    }
+
+    public async Task<Result<ReportDetailsResponse>> GetReportByIdAsync(
+        string userId, 
+        int reportId, 
+        CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation(
+            "User {UserId} requesting report {ReportId}",
+            userId, reportId
+        );
+
+        var report = await _context.Reports
+            .AsNoTracking()
+            .Where(r => r.Id == reportId)
+            .Select(r => new ReportDetailsResponse(
+                r.Id,
+                r.ReporterId,
+                r.ReportedId,
+                r.ReportedContent,
+                r.TargetType,
+                r.Status,
+                r.IsViolation,
+                r.ViolationCategories,
+                r.DetailedAnalysisInArabic,
+                r.CreatedAt
+            ))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (report is null)
+        {
+            _logger.LogWarning("Report {ReportId} not found", reportId);
+            return Result.Failure<ReportDetailsResponse>(ReportErrors.ReportNotFound);
+        }
+
+        // Validate that the user is either the reporter or the reported person
+        if (report.ReporterId != userId && report.ReportedId != userId)
+        {
+            _logger.LogWarning(
+                "User {UserId} is not authorized to view report {ReportId}",
+                userId, reportId
+            );
+            return Result.Failure<ReportDetailsResponse>(ReportErrors.Unauthorized);
+        }
+
+        _logger.LogInformation(
+            "Successfully returned report {ReportId} to user {UserId}",
+            reportId, userId
+        );
+
+        return Result.Success(report);
     }
 }
