@@ -172,6 +172,8 @@ namespace HireMe.Services
                     jc.Id,
                     jc.WorkerId,
                     jc.EmployerId,
+                    jc.Status,
+                    jc.InteractionEndDate,
                     Worker = new {  jc.Worker!.FirstName, jc.Worker.LastName, jc.Worker.ImageProfile },
                     Employer = new { jc.Employer!.FirstName, jc.Employer.LastName, jc.Employer.ImageProfile } 
                 })
@@ -202,10 +204,11 @@ namespace HireMe.Services
                     string.IsNullOrEmpty(jobConnection.Worker.ImageProfile) ? null : ImageProfileSettings.GetImageProfileUrl(jobConnection.Worker.ImageProfile));
 
 
-            // Retrieve messages for this job connection
+            // Retrieve last 20 messages for this job connection
             var messages = await _context.Messages
                 .Where(m => m.JobConnectionId == jobConnectionId)
-                .OrderBy(m => m.SentAt)
+                .OrderByDescending(m => m.SentAt)
+                .Take(20)
                 .Select(m => new ChatMessageResponse(
                     m.Id,
                     m.Content,
@@ -217,12 +220,20 @@ namespace HireMe.Services
                 ))
                 .ToListAsync(cancellationToken);
 
+            // Reverse to get chronological order (oldest to newest)
+            messages.Reverse();
 
+
+
+            // Check if user can chat: connection is active and within interaction period
+            var canChat = jobConnection.Status == JobConnectionStatus.Active && 
+                          DateTime.UtcNow < jobConnection.InteractionEndDate;
 
             var response = new ChatResponse(
                 jobConnectionId,
                 otherParticipant,
-                messages
+                messages,
+                canChat
             );
 
             _logger.LogInformation("User {UserId} successfully loaded chat for job connection {JobConnectionId} with {MessageCount} messages", 

@@ -73,13 +73,14 @@ namespace HireMe.Controllers
         /// </summary>
         /// <param name="jobConnectionId">The job connection ID to load chat for (must be a positive integer)</param>
         /// <param name="cancellationToken">Cancellation token</param>
-        /// <returns>Chat conversation with other participant details and all messages</returns>
+        /// <returns>Chat conversation with other participant details, last 20 messages, and chat availability status</returns>
         /// <remarks>
-        /// **Retrieves the complete chat conversation for a job connection with:**
+        /// **Retrieves the chat conversation for a job connection with:**
         /// - Other participant information (ID, full name, profile image URL)
-        /// - All messages ordered chronologically by sent time
+        /// - Last 20 messages ordered chronologically by sent time (oldest to newest)
         /// - IsMine boolean flag on each message for easy sender identification (true if authenticated user sent it)
         /// - Message read status and timestamps
+        /// - CanChat flag indicating if users can still send messages (connection is active and within interaction period)
         /// 
         /// **Validation Rules:**
         /// - jobConnectionId: Must be a positive integer
@@ -132,7 +133,8 @@ namespace HireMe.Controllers
         ///                 "readAt": null,
         ///                 "isMine": true
         ///             }
-        ///         ]
+        ///         ],
+        ///         "canChat": true
         ///     }
         /// 
         /// **Response Fields:**
@@ -141,13 +143,14 @@ namespace HireMe.Controllers
         ///   * id: User ID (UUID string)
         ///   * name: Full name (first name + last name)
         ///   * imageUrl: Profile image URL (null if not set)
-        /// - messages: Array of messages ordered by sentAt (oldest first)
+        /// - messages: Array of last 20 messages ordered by sentAt (oldest first)
         ///   * id: Unique message ID
         ///   * content: Message text content (max 2000 characters)
         ///   * sentAt: UTC timestamp when message was sent
         ///   * isRead: Whether the message has been read
         ///   * readAt: UTC timestamp when message was read (null if not read)
         ///   * isMine: true if the authenticated user sent this message, false otherwise
+        /// - canChat: Boolean indicating if users can send messages (true if connection is active and current time is before interaction end date)
         ///     
         /// </remarks>
         /// <response code="200">Chat loaded successfully with all messages and participant information</response>
