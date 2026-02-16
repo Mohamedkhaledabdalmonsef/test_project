@@ -176,9 +176,10 @@ public class ReportModerationBackgroundJob : IReportModerationBackgroundJob
                     var feedback = await _context.Feedbacks.FindAsync(new object[] { targetId }, cancellationToken);
                     if (feedback != null)
                     {
-                        feedback.IsDeleted = true;
+                        // Only clear the message content, keep the feedback entity and rating
+                        feedback.Message = null;
                         feedback.UpdatedAt = DateTime.UtcNow;
-                        _logger.LogInformation("Feedback {FeedbackId} hidden due to policy violation", targetId);
+                        _logger.LogInformation("Feedback {FeedbackId} message content cleared due to policy violation", targetId);
                     }
                     break;
 

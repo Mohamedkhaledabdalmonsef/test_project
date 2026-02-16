@@ -229,9 +229,9 @@ public class WorkerDashboardService : IWorkerDashboardService
     {
         // Get both answered and unanswered question counts in a single query using conditional aggregation
         // Filter by datetime: if worker has JobConnection, only count questions AFTER latest connection
-        // Only count questions for jobs that are still Published
+        // Show all questions regardless of job status for better UX
         var questionsQuery = _context.Questions
-            .Where(q => q.WorkerId == workerId && q.Job != null && q.Job.Status == JobStatus.Published);
+            .Where(q => q.WorkerId == workerId && !q.Job.IsDeleted);
 
         if (latestJobConnectionDate.HasValue)
         {
@@ -302,9 +302,10 @@ public class WorkerDashboardService : IWorkerDashboardService
         // Get the latest job connection date to filter questions
         var latestJobConnectionDate = await GetLatestJobConnectionDateAsync(workerId, cancellationToken);
 
-        // Build query with filters
+        // Build query with filters - show all questions regardless of job status (good UX)
+        // Filter out questions where Job is null (orphaned data)
         var questionsQuery = _context.Questions
-            .Where(q => q.WorkerId == workerId);
+            .Where(q => q.WorkerId == workerId && q.Job != null);
 
         // Filter by latest job connection date if exists
         if (latestJobConnectionDate.HasValue)
@@ -357,8 +358,8 @@ public class WorkerDashboardService : IWorkerDashboardService
                 } : null,
                 Actions = new QuestionsActionResponse
                 {
-                    canUpdate = (q.Answer == null || q.Answer.IsDeleted) && q.Job!.Status == JobStatus.Published,
-                    canDelete = (q.Answer == null || q.Answer.IsDeleted) && q.Job!.Status == JobStatus.Published
+                    canUpdate = (q.Answer == null || q.Answer.IsDeleted) && q.Job != null && q.Job.Status == JobStatus.Published,
+                    canDelete = (q.Answer == null || q.Answer.IsDeleted) && q.Job != null && q.Job.Status == JobStatus.Published
                 }
             })
             .AsNoTracking()
