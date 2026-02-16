@@ -2,9 +2,11 @@
 using HireMe.Contracts.Account.Responses;
 using HireMe.CustomErrors;
 using HireMe.CustomResult;
+using HireMe.Enums;
 using HireMe.Helpers;
 using HireMe.Models;
 using HireMe.Persistence;
+using HireMe.SeedingData;
 using Mapster;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -38,10 +40,16 @@ namespace HireMe.Services
 
         public async Task<Result<UserProfileResponse>> GetUserProfileAsync(string userId)
         {
-            var userProfile = await _userManager.Users
+            var user = await _userManager.Users
                 .Where(u => u.Id == userId)
-                .ProjectToType<UserProfileResponse>()
+                .AsNoTracking()
                 .SingleAsync();
+
+            var userRoles = await _userManager.GetRolesAsync(user);
+            var userType = GetUserTypeFromRoles(userRoles);
+
+            var userProfile = user.Adapt<UserProfileResponse>();
+            userProfile.UserType = userType;
 
             _logger.LogInformation("User profile retrieved for user ID: {UserId}", userId);
 
@@ -61,6 +69,20 @@ namespace HireMe.Services
             _logger.LogInformation("User profile updated for user ID: {UserId}", userId);
 
             return Result.Success();
+        }
+
+        private UserType GetUserTypeFromRoles(IEnumerable<string> roles)
+        {
+            if (roles.Contains(DefaultRoles.Worker))
+            {
+                return UserType.Worker;
+            }
+            else if (roles.Contains(DefaultRoles.Employer))
+            {
+                return UserType.Employer;
+            }
+            
+            return UserType.UnDefined;
         }
 
     }

@@ -1,4 +1,6 @@
-﻿namespace HireMe.Contracts.Account.Responses
+﻿using HireMe.Enums;
+
+namespace HireMe.Contracts.Account.Responses
 {
     public class UserProfileResponse
     {
@@ -9,5 +11,9 @@
         public bool HasPassword { get; set; }
 
         public string? ImageProfileUrl { get; set; } = string.Empty;
+        
+        public double AverageRating { get; set; }
+        public int TotalRatingsCount { get; set; }
+        public UserType UserType { get; set; }
     }
 }

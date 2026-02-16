@@ -36,7 +36,7 @@ namespace HireMe.Controllers
         /// Retrieves the authenticated user's profile information.
         /// </summary>
         /// <returns>User profile information</returns>
-        /// <response code="200">Returns UserProfileResponse with user's details including email, username, first name, last name, password status, and profile image URL</response>
+        /// <response code="200">Returns UserProfileResponse with user's details including email, username, first name, last name, password status, profile image URL, rating information, and user type</response>
         /// <response code="401">Unauthorized - User must be authenticated</response>
         /// <remarks>
         /// Sample request:
@@ -52,7 +52,10 @@ namespace HireMe.Controllers
         ///       "firstName": "John",
         ///       "lastName": "Doe",
         ///       "hasPassword": true,
-        ///       "imageProfileUrl": "https://example.com/images/profile.jpg"
+        ///       "imageProfileUrl": "https://example.com/images/profile.jpg",
+        ///       "averageRating": 4.5,
+        ///       "totalRatingsCount": 10,
+        ///       "userType": 2
         ///     }
         /// </remarks>
         [HttpGet("")]
