@@ -21,6 +21,7 @@ namespace HireMe.Services
         Task<Result> CloseJobAsync(int jobId, CancellationToken cancellationToken = default);
         Task<Result<int>> GetLastJobIdForEmployerAsync(string employerId, CancellationToken cancellationToken = default);
         Task<Result<PagedJobsResponse>> GetAllJobsAsync(JobFilterRequest filter, CancellationToken cancellationToken = default);
+        Task<Result> UpdateJobAsync(string employerId, int jobId, JobRequest request, CancellationToken cancellationToken = default);
     }
 
     public class JobService : IJobService
@@ -348,6 +349,67 @@ namespace HireMe.Services
 
             _logger.LogInformation("Successfully retrieved last job ID {JobId} for employer {EmployerId}", lastJob.Id, employerId);
             return Result.Success(lastJob.Id);
+        }
+
+        public async Task<Result> UpdateJobAsync(string employerId, int jobId, JobRequest request, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("Employer {EmployerId} attempting to update job {JobId}", employerId, jobId);
+
+            // Retrieve job with applications
+            var job = await _context.Jobs
+                .FirstOrDefaultAsync(j => j.Id == jobId, cancellationToken);
+
+            if (job is null)
+            {
+                _logger.LogWarning("Update failed: Job with ID {JobId} not found", jobId);
+                return Result.Failure(JobErrors.JobNotFound);
+            }
+
+            // Check if employer owns the job
+            if (job.EmployerId != employerId)
+            {
+                _logger.LogWarning("Update failed: Employer {EmployerId} does not own job {JobId}", employerId, jobId);
+                return Result.Failure(JobErrors.JobNotOwnedByEmployer);
+            }
+
+            // Check if job has any applications with Applied status
+            var hasAppliedApplications = await _context.Applications.AnyAsync(a => a.JobId == jobId && a.Status == ApplicationStatus.Applied, cancellationToken);
+            if (hasAppliedApplications)
+            {
+                _logger.LogWarning("Update failed: Job {JobId} has applications with Applied status", jobId);
+                return Result.Failure(JobErrors.JobCannotBeUpdated);
+            }
+
+            // Validate governorate
+            var isValidGovernorate = await _context.Governorates.AnyAsync(g => g.Id == request.GovernorateId, cancellationToken);
+            if (!isValidGovernorate)
+            {
+                _logger.LogWarning("Update failed: Invalid governorate ID: {GovernorateId}", request.GovernorateId);
+                return Result.Failure(JobErrors.InvalidGovernorate);
+            }
+
+            // Update job fields
+            job.JobTitle = request.JobTitle;
+            job.Salary = request.Salary;
+            job.HasAccommodation = request.HasAccommodation;
+            job.WorkDays = request.WorkDays;
+            job.GovernorateId = request.GovernorateId;
+            job.Gender = request.Gender;
+            job.ShiftStartTime = request.ShiftStartTime;
+            job.ShiftEndTime = request.ShiftEndTime;
+            job.Address = request.Address;
+            job.Description = request.Description;
+            job.Experience = request.Experience;
+            
+            // Recalculate derived fields
+            job.WorkingDaysPerWeek = CalculateWorkingDayPerWeek(request.WorkDays);
+            job.WorkingHoursPerDay = CalculateShiftDurationHours(request.ShiftStartTime, request.ShiftEndTime);
+            job.ShiftType = request.ShiftStartTime.Hour < 12 ? ShiftType.Morning : ShiftType.Night;
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Successfully updated job {JobId} by employer {EmployerId}", jobId, employerId);
+            return Result.Success();
         }
     }
 }

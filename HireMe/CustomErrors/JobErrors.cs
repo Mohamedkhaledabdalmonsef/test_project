@@ -13,5 +13,7 @@ namespace HireMe.CustomErrors
         public static Error JobAlreadyClosed = new Error("JobAlreadyClosed", "The job is already closed.");
         public static Error JobNotAcceptingQuestions = new Error("JobNotAcceptingQuestions", "It may be closed or completed");
         public static Error NoJobsForEmployer = new Error("NoJobsForEmployer", "The employer has no jobs.");
+        public static Error JobNotOwnedByEmployer = new Error("JobNotOwnedByEmployer", "You do not have permission to update this job.");
+        public static Error JobCannotBeUpdated = new Error("JobCannotBeUpdated", "Cannot update job with pending applications (Applied status).");
     }
 }

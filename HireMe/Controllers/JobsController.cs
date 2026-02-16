@@ -175,6 +175,63 @@ namespace HireMe.Controllers
         }
 
         /// <summary>
+        /// Updates an existing job posting
+        /// </summary>
+        /// <remarks>
+        /// This endpoint allows authenticated employers to update their job postings.
+        /// Jobs can only be updated if there are no applications with "Applied" status.
+        /// Jobs with only Rejected, Withdrawn, or other non-Applied applications can be updated.
+        /// 
+        /// Sample request:
+        /// 
+        ///     PUT /Jobs/5
+        ///     {
+        ///         "jobTitle": "Senior Software Developer",
+        ///         "salary": 6000.00,
+        ///         "hasAccommodation": true,
+        ///         "workDays": 31,
+        ///         "governorateId": 1,
+        ///         "gender": 0,
+        ///         "shiftStartTime": "09:00:00",
+        ///         "shiftEndTime": "18:00:00",
+        ///         "address": "456 New Street, Cairo",
+        ///         "description": "Updated job description",
+        ///         "experience": "5+ years of experience required"
+        ///     }
+        ///     
+        /// WorkDays is a bitmask (Saturday=1, Sunday=2, Monday=4, Tuesday=8, Wednesday=16, Thursday=32, Friday=64) that min value is 1 and max value is 127.
+        /// Gender: 0 = Any, 1 = Male, 2 = Female
+        /// </remarks>
+        /// <param name="id">The unique identifier of the job to update</param>
+        /// <param name="request">The job update request containing all job details</param>
+        /// <param name="cancellationToken">Cancellation token</param>
+        /// <response code="204">Job updated successfully</response>
+        /// <response code="400">
+        /// Bad request - Possible errors:
+        /// - JobNotFound: The specified job does not exist
+        /// - JobNotOwnedByEmployer: You do not have permission to update this job
+        /// - JobCannotBeUpdated: Cannot update job with pending applications (Applied status)
+        /// - InvalidGovernorate: The specified governorate does not exist
+        /// - Validation errors: Missing or invalid required fields
+        /// </response>
+        /// <response code="401">Unauthorized - User must be authenticated</response>
+        /// <response code="403">Forbidden - User must be an employer</response>
+        [HttpPut("{id}")]
+        [Authorize(Roles = DefaultRoles.Employer)]
+        [Produces("application/json")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> UpdateJob([FromRoute] int id, [FromBody] JobRequest request, CancellationToken cancellationToken)
+        {
+            var employerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var result = await _jobService.UpdateJobAsync(employerId!, id, request, cancellationToken);
+
+            return result.IsSuccess ? NoContent() : BadRequest(result.Error);
+        }
+
+        /// <summary>
         /// Retrieves published jobs with advanced filtering, pagination, and sorting for worker job search
         /// </summary>
         /// <remarks>
