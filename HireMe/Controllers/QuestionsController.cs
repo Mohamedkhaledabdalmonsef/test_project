@@ -99,14 +99,15 @@ namespace HireMe.Controllers
         /// </summary>
         /// <param name="jobId">The ID of the job to get questions for.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>Returns 200 OK with a list of questions and their answers if available.</returns>
+        /// <returns>Returns 200 OK with a list of questions including userId of the question author.</returns>
         /// <remarks>
         /// This endpoint is publicly accessible (no authentication required).
         /// Returns all questions asked by workers on the specified job along with employer answers if provided.
         /// Useful for workers to see what questions have been asked before submitting their own.
         /// Only returns non-deleted questions.
+        /// Each question includes the userId (workerId) of the user who asked it.
         /// </remarks>
-        /// <response code="200">Questions retrieved successfully. Returns a list of questions with answers.</response>
+        /// <response code="200">Questions retrieved successfully. Returns a list of questions with userId, text, answer status, timestamps, and update status.</response>
         /// <response code="400">Invalid request or JobNotFound.</response>
         [HttpGet("{jobId}")]
         [AllowAnonymous]

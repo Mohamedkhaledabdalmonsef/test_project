@@ -174,7 +174,8 @@ namespace HireMe.Services
                     Text = q.QuestionText,
                     HasAnswer = q.Answer != null,
                     CreatedAt = q.CreatedAt,
-                    IsUpdated = q.UpdatedAt != null
+                    IsUpdated = q.UpdatedAt != null,
+                    UserId = q.WorkerId
                 })
                 .ToListAsync(cancellationToken);
 

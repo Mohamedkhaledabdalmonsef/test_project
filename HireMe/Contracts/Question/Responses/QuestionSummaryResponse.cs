@@ -7,5 +7,6 @@ namespace HireMe.Contracts.Question.Responses
         public bool HasAnswer { get; set; }
         public DateTime CreatedAt { get; set; }
         public bool IsUpdated { get; set; }
+        public string UserId { get; set; } = string.Empty;
     }
 }
