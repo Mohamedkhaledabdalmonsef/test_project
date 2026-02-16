@@ -15,5 +15,10 @@ namespace HireMe.Contracts.EmployerDashboard.Responses
         /// </summary>
         public string JobStatus { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
+        /// <summary>
+        /// Indicates if the job can be updated. True only when there are no applications with Applied status.
+        /// Jobs with only Rejected, Withdrawn, or other non-Applied applications can still be updated.
+        /// </summary>
+        public bool CanUpdate { get; set; }
     }
 }

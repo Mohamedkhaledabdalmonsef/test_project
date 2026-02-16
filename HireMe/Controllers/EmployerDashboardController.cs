@@ -123,6 +123,7 @@ namespace HireMe.Controllers
         /// - Working days per week and hours per day
         /// - Number of questions and applications
         /// - Job status: Published, InProgress, Completed, Closed, Cancelled
+        /// - CanUpdate: Indicates if the job can be updated (true when no applications with Applied status exist)
         /// 
         /// Sample response:
         /// 
@@ -136,7 +137,8 @@ namespace HireMe.Controllers
         ///             "numberOfQuestions": 3,
         ///             "numberOfApplications": 12,
         ///             "jobStatus": "Published",
-        ///             "createdAt": "2026-01-20T10:00:00Z"
+        ///             "createdAt": "2026-01-20T10:00:00Z",
+        ///             "canUpdate": false
         ///         },
         ///         {
         ///             "id": 9,
@@ -147,7 +149,8 @@ namespace HireMe.Controllers
         ///             "numberOfQuestions": 5,
         ///             "numberOfApplications": 8,
         ///             "jobStatus": "Closed",
-        ///             "createdAt": "2026-01-15T10:00:00Z"
+        ///             "createdAt": "2026-01-15T10:00:00Z",
+        ///             "canUpdate": true
         ///         }
         ///     ]
         /// </remarks>

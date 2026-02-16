@@ -109,7 +109,8 @@ namespace HireMe.Services
                     NumberOfQuestions = j.Questions!.Count,
                     NumberOfApplications = j.Applications!.Count,
                     JobStatus = j.Status.ToString(),
-                    CreatedAt = j.CreatedAt
+                    CreatedAt = j.CreatedAt,
+                    CanUpdate = !j.Applications!.Any(a => a.Status == ApplicationStatus.Applied)
                 })
                 .ToListAsync(cancellationToken);
                 
